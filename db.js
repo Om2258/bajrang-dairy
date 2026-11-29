@@ -200,6 +200,11 @@ async function getSettings() {
   if (process.env.RAZORPAY_KEY_ID) out.razorpay_key_id = process.env.RAZORPAY_KEY_ID;
   if (process.env.RAZORPAY_KEY_SECRET) out.razorpay_key_secret = process.env.RAZORPAY_KEY_SECRET;
   if (process.env.RAZORPAY_WEBHOOK_SECRET) out.razorpay_webhook_secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  // outgoing email can also come from env (e.g. Vercel → Settings → Environment Variables), keeping the password out of the database
+  for (const k of ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'mail_from']) {
+    const v = process.env[k.toUpperCase()];
+    if (v) out[k] = v.replace(/\s+/g, k === 'smtp_pass' ? '' : ' ').trim(); // Gmail shows App Passwords in groups of 4 with spaces
+  }
   return out;
 }
 async function setSetting(key, value) {

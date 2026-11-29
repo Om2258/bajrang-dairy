@@ -40,7 +40,7 @@ These demo logins work **only in development**. With `NODE_ENV=production` the s
 
 Customers can reset a forgotten password from the login page. The reset link is emailed, works once, and expires after 30 minutes; resetting or changing a password signs out the account's other devices.
 
-Emails need SMTP settings in **Developer → Email & Site** (host, port, username, password — from your domain's email provider, Brevo, or a Gmail App Password) and the **Site URL** of the live site (or `SITE_URL` in `.env`). Use **Send test** there to check. Until this is set, the forgot-password form tells customers to contact the store (support phone/email from Store Settings), and the developer can reset any password in Developer → Users & Roles.
+Emails need SMTP settings — either `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` environment variables (recommended on Vercel: the password stays out of the database) or **Developer → Email & Site** (host, port, username, password — from your domain's email provider, Brevo, or a Gmail App Password) and the **Site URL** of the live site (or `SITE_URL` in `.env`). Use **Send test** there to check. Until this is set, the forgot-password form tells customers to contact the store (support phone/email from Store Settings), and the developer can reset any password in Developer → Users & Roles.
 
 ## Delivery
 

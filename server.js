@@ -621,7 +621,7 @@ app.get('/api/dev/health', auth('developer'), wrap(async (req, res) => {
     email: emailReady(s) ? s.smtp_host : 'not configured',
     site_url: process.env.SITE_URL || s.site_url || '',
     maintenance_mode: s.maintenance_mode === '1',
-    env_overrides: ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'APP_SECRET', 'SITE_URL', 'TRUST_PROXY', 'TURSO_DATABASE_URL'].filter((k) => process.env[k]),
+    env_overrides: ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'APP_SECRET', 'SITE_URL', 'TRUST_PROXY', 'TURSO_DATABASE_URL', 'SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'].filter((k) => process.env[k]),
   });
 }));
 app.get('/api/dev/settings', auth('developer'), wrap(async (req, res) => {
