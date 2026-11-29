@@ -1,0 +1,221 @@
+// Database layer — uses Node's built-in SQLite (Node 22.5+), no native deps.
+const { DatabaseSync } = require('node:sqlite');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+
+// DATA_DIR can point at a persistent disk on the host (e.g. Render disk mounted at /var/data)
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const DB_PATH = path.join(DATA_DIR, 'store.db');
+const db = new DatabaseSync(DB_PATH);
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  phone TEXT,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'customer',   -- customer | owner | developer
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS products (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  tagline TEXT,
+  description TEXT,
+  category TEXT,
+  size_label TEXT,
+  price INTEGER NOT NULL,          -- in rupees
+  mrp INTEGER,
+  stock INTEGER NOT NULL DEFAULT 0,
+  image TEXT,
+  badge TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS addresses (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, phone TEXT NOT NULL,
+  line1 TEXT NOT NULL, line2 TEXT,
+  city TEXT NOT NULL, state TEXT NOT NULL, pincode TEXT NOT NULL,
+  is_default INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS coupons (
+  code TEXT PRIMARY KEY,
+  type TEXT NOT NULL DEFAULT 'percent',   -- percent | flat
+  value INTEGER NOT NULL,
+  min_order INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  expires_at TEXT
+);
+CREATE TABLE IF NOT EXISTS orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_no TEXT NOT NULL UNIQUE,
+  user_id INTEGER NOT NULL REFERENCES users(id),
+  items_json TEXT NOT NULL,
+  subtotal INTEGER NOT NULL,
+  discount INTEGER NOT NULL DEFAULT 0,
+  delivery_fee INTEGER NOT NULL DEFAULT 0,
+  total INTEGER NOT NULL,
+  coupon TEXT,
+  payment_method TEXT NOT NULL,           -- razorpay | cod | demo
+  payment_status TEXT NOT NULL DEFAULT 'pending', -- pending | paid | failed | refunded
+  razorpay_order_id TEXT,
+  razorpay_payment_id TEXT,
+  status TEXT NOT NULL,                   -- pending_payment | placed | confirmed | packed | shipped | out_for_delivery | delivered | cancelled
+  stock_reserved INTEGER NOT NULL DEFAULT 0,
+  address_json TEXT NOT NULL,
+  courier TEXT, tracking_no TEXT, expected_delivery TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS order_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  status TEXT NOT NULL, note TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS password_resets (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  level TEXT NOT NULL, method TEXT, path TEXT, status INTEGER, ms INTEGER,
+  user_id INTEGER, ip TEXT, msg TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_logs_created ON logs(created_at);
+`);
+
+// ---------- migrations ----------
+if (!db.prepare("SELECT 1 FROM pragma_table_info('coupons') WHERE name = 'first_order_only'").get()) {
+  db.exec('ALTER TABLE coupons ADD COLUMN first_order_only INTEGER NOT NULL DEFAULT 0');
+}
+
+// ---------- password hashing (scrypt) ----------
+function hashPassword(pw) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(pw, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+function verifyPassword(pw, stored) {
+  const [salt, hash] = String(stored).split(':');
+  if (!salt || !hash) return false;
+  const test = crypto.scryptSync(pw, salt, 64);
+  const known = Buffer.from(hash, 'hex');
+  return known.length === test.length && crypto.timingSafeEqual(known, test);
+}
+
+// ---------- settings ----------
+const DEFAULT_SETTINGS = {
+  store_name: 'Bajrang Dairy',
+  tagline: 'Vedic Heritage Since 1998',
+  announcement: 'Free delivery on orders above ₹999 · Fresh batches churned every week',
+  support_phone: '+91 90000 00000',
+  support_email: 'care@bajrangdairy.in',
+  fssai_no: '12723055000123',
+  delivery_fee: '60',
+  free_delivery_above: '999',
+  cod_enabled: '1',
+  cod_fee: '30',
+  serviceable_pincodes: '',          // comma-separated prefixes; empty = all India
+  delivery_days: '3-6',
+  razorpay_key_id: '',
+  razorpay_key_secret: '',
+  razorpay_webhook_secret: '',
+  demo_payments: '1',                // allow test "demo" payment when Razorpay keys are missing
+  maintenance_mode: '0',
+  // business details shown on the policy & contact pages
+  legal_name: '',
+  business_address: '',
+  gstin: '',
+  jurisdiction_city: '',
+  support_hours: 'Mon–Sat, 10 am – 7 pm',
+  return_window_hours: '48',
+  site_url: '',                      // public address, e.g. https://bajrangdairy.in (used in emailed links)
+  // outgoing email (SMTP) for password resets and notifications
+  smtp_host: '',
+  smtp_port: '587',
+  smtp_user: '',
+  smtp_pass: '',
+  mail_from: '',
+};
+const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
+for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
+
+function getSettings() {
+  const out = {};
+  for (const r of db.prepare('SELECT key, value FROM settings').all()) out[r.key] = r.value;
+  // env vars override stored payment keys (recommended for production)
+  if (process.env.RAZORPAY_KEY_ID) out.razorpay_key_id = process.env.RAZORPAY_KEY_ID;
+  if (process.env.RAZORPAY_KEY_SECRET) out.razorpay_key_secret = process.env.RAZORPAY_KEY_SECRET;
+  if (process.env.RAZORPAY_WEBHOOK_SECRET) out.razorpay_webhook_secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  return out;
+}
+function setSetting(key, value) {
+  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .run(key, String(value ?? ''));
+}
+
+// ---------- seed ----------
+function seed() {
+  const prod = process.env.NODE_ENV === 'production';
+  const staff = [
+    ['Store Owner', process.env.OWNER_EMAIL || 'owner@bajrangdairy.test', process.env.OWNER_PASSWORD, 'owner123', 'owner'],
+    ['Developer', process.env.DEV_EMAIL || 'dev@bajrangdairy.test', process.env.DEV_PASSWORD, 'dev12345', 'developer'],
+  ];
+  for (const [name, email, envPw, devDefault, role] of staff) {
+    // only for a brand-new store: once an owner / developer exists (even with a changed email), never add another
+    const exists = db.prepare('SELECT id FROM users WHERE email = ? OR role = ?').get(email.toLowerCase(), role);
+    if (exists) continue;
+    // The demo passwords are public (README / GitHub), so a live site must never be created with them.
+    if (prod && (!envPw || envPw.length < 10 || envPw === devDefault)) {
+      throw new Error(`Set ${role === 'owner' ? 'OWNER' : 'DEV'}_PASSWORD (10+ characters, not the demo one) before the first production start.`);
+    }
+    db.prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)')
+      .run(name, email.toLowerCase(), hashPassword(envPw || devDefault), role);
+  }
+
+  const count = db.prepare('SELECT COUNT(*) c FROM products').get().c;
+  if (count === 0) {
+    const desc = 'Made from pure cow milk the traditional way — milk is set into curd, hand-churned (bilona) into makkhan and slow-cooked on a low flame until it turns golden and danedar. Rich aroma, granular texture and nothing added. No preservatives, no colours, no shortcuts.';
+    const ins = db.prepare(`INSERT INTO products (slug, name, tagline, description, category, size_label, price, mrp, stock, image, badge, sort)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    ins.run('amrit-cow-ghee-500ml', 'Amrit Shuddh Desi Cow Ghee', 'Danedar texture, rich aroma', desc, 'Cow Ghee', '500 ml', 449, 499, 120, '/img/design/amrit-cow-ghee-1l.jpg', '', 5);
+    ins.run('amrit-cow-ghee-1l', 'Amrit Shuddh Desi Cow Ghee', 'Danedar texture, rich aroma', desc, 'Cow Ghee', '1 Litre', 849, 949, 150, '/img/design/amrit-cow-ghee-1l.jpg', '', 1);
+    ins.run('amrit-cow-ghee-5l', 'Amrit Shuddh Desi Cow Ghee — Family Tin', 'Best value for big families', desc, 'Cow Ghee', '5 Litre Tin', 3999, 4599, 40, '/img/design/amrit-cow-ghee-5l.jpg', '', 3);
+    ins.run('amrit-bilona-a2-ghee-500ml', 'Amrit Bilona A2 Gir Cow Ghee', 'Hand-churned from curd, small batch', 'Small-batch A2 ghee from desi Gir cows. Curd is churned with a wooden bilona at dawn and the makkhan is slow-cooked in brass vessels. Deep golden colour, nutty aroma — the way our grandmothers made it.', 'A2 Ghee', '500 ml', 1199, 1299, 60, '/img/design/amrit-bilona-a2-ghee-500ml.jpg', 'Bestseller', 2);
+    ins.run('amrit-buffalo-ghee-1l', 'Amrit Shuddh Buffalo Ghee', 'Creamy white, perfect for sweets', 'Pure buffalo milk ghee with a mild flavour and creamy white grain. Ideal for mithai, halwa and festive cooking.', 'Buffalo Ghee', '1 Litre', 749, 829, 80, '/img/design/amrit-buffalo-ghee-1l.jpg', '', 4);
+    ins.run('amrit-cow-ghee-200ml', 'Amrit Shuddh Desi Cow Ghee — Trial Pack', 'Try before you stock up', desc, 'Cow Ghee', '200 ml', 199, 229, 200, '/img/design/amrit-cow-ghee-1l.jpg', 'Trial', 6);
+    db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order) VALUES ('WELCOME10', 'percent', 10, 499), ('AMRIT100', 'flat', 100, 1499)").run();
+  }
+  // welcome offer advertised on the home page
+  db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, first_order_only) VALUES ('AMRIT150', 'flat', 150, 999, 1)").run();
+}
+seed();
+
+function log(level, fields = {}) {
+  try {
+    db.prepare('INSERT INTO logs (level, method, path, status, ms, user_id, ip, msg) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(level, fields.method ?? null, fields.path ?? null, fields.status ?? null, fields.ms ?? null,
+        fields.user_id ?? null, fields.ip ?? null, fields.msg ?? null);
+  } catch { /* never let logging break a request */ }
+}
+// keep the log table bounded
+setInterval(() => {
+  try { db.prepare('DELETE FROM logs WHERE id < (SELECT MAX(id) - 5000 FROM logs)').run(); } catch {}
+}, 10 * 60 * 1000).unref();
+
+module.exports = { db, DATA_DIR, DB_PATH, hashPassword, verifyPassword, getSettings, setSetting, log };

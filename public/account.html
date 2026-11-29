@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Account — Bajrang Dairy</title>
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/style.css">
+<style>
+  .acct { display: grid; grid-template-columns: 230px 1fr; gap: 28px; padding: 34px 0 60px; align-items: start; }
+  .acct-nav { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 10px; position: sticky; top: 100px; }
+  .acct-nav button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 11px 14px; border-radius: 10px; cursor: pointer; font: 500 .95rem var(--sans); color: var(--ink); }
+  .acct-nav button.on { background: var(--blue); color: #fff; }
+  .order-card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .order-card .top { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .order-card .imgs { display: flex; gap: 6px; margin: 12px 0; }
+  @media (max-width: 800px) { .acct { grid-template-columns: 1fr; } .acct-nav { position: static; display: flex; overflow-x: auto; } .acct-nav button { white-space: nowrap; } }
+</style>
+</head>
+<body>
+<main class="wrap"><div class="acct">
+  <aside class="acct-nav" id="nav">
+    <button data-v="overview">🏠 Overview</button>
+    <button data-v="orders">📦 My Orders</button>
+    <button data-v="track">🚚 Track Delivery</button>
+    <button data-v="addresses">📍 Addresses</button>
+    <button data-v="profile">👤 Profile</button>
+    <button id="logout">↩ Logout</button>
+  </aside>
+  <section id="view"><div class="empty">Loading…</div></section>
+</div></main>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  await mountLayout();
+  const me = await Auth.require();
+  if (!me) return;
+  if (me.role !== 'customer') $('#nav').insertAdjacentHTML('afterbegin', `<a class="btn gold block sm" style="margin-bottom:8px" href="${Auth.home(me)}">Open ${me.role} dashboard</a>`);
+  $('#logout').onclick = Auth.logout;
+  const params = new URLSearchParams(location.search);
+  let orders = [];
+
+  const views = {
+    async overview() {
+      orders = await api('/api/my/orders');
+      const real = orders.filter((o) => !['pending_payment', 'cancelled'].includes(o.status));
+      const active = orders.filter((o) => ['placed', 'confirmed', 'packed', 'shipped', 'out_for_delivery'].includes(o.status));
+      return `<h1 style="font-size:1.7rem">Namaste, ${esc(me.name.split(' ')[0])} 🙏</h1>
+        <div class="kpis"><div class="kpi"><span>Orders</span><b>${real.length}</b></div><div class="kpi"><span>On the way</span><b>${active.length}</b></div><div class="kpi"><span>Total spent</span><b>${money(real.reduce((a, o) => a + o.total, 0))}</b></div></div>
+        ${active.length ? `<h3 style="font-family:var(--sans);color:var(--ink)">Active deliveries</h3>${active.map(orderCard).join('')}` : `<div class="card center"><p>No active deliveries right now.</p><a class="btn gold" href="/#shop">Shop ghee</a></div>`}`;
+    },
+    async orders() {
+      orders = await api('/api/my/orders');
+      return `<h1 style="font-size:1.7rem">My Orders</h1>${orders.map(orderCard).join('') || '<div class="card empty">You have not placed any orders yet. <br><br><a class="btn gold" href="/#shop">Start shopping</a></div>'}`;
+    },
+    async track() {
+      orders = await api('/api/my/orders');
+      const list = orders.filter((o) => o.status !== 'cancelled');
+      return `<h1 style="font-size:1.7rem">Track Delivery</h1>
+        ${list.length ? `<div class="field"><label>Choose an order</label><select id="trk">${list.map((o) => `<option value="${o.id}">${esc(o.order_no)} · ${fmtDay(o.created_at)} · ${esc(o.status_label)}</option>`).join('')}</select></div><div id="trkBox"></div>` : '<div class="card empty">No orders to track yet.</div>'}`;
+    },
+    async addresses() {
+      const list = await api('/api/my/addresses');
+      return `<div class="page-head"><h1 style="font-size:1.7rem">Saved Addresses</h1><button class="btn sm" id="addAddr">+ Add address</button></div>
+        <div class="products" style="grid-template-columns:repeat(auto-fill,minmax(240px,1fr))">${list.map((a) => `<div class="card small">${a.is_default ? '<span class="pill on" style="float:right">Default</span>' : ''}${addressHTML(a)}
+          <div class="row" style="margin-top:12px">${a.is_default ? '' : `<button class="btn ghost sm" data-def="${a.id}">Make default</button>`}<button class="link-btn" data-del="${a.id}">Delete</button></div></div>`).join('') || '<div class="card empty">No saved addresses.</div>'}</div>`;
+    },
+    async profile() {
+      return `<h1 style="font-size:1.7rem">Profile</h1>
+        <form class="card" id="prof" style="max-width:520px;margin-bottom:20px"><h3 style="font-family:var(--sans);color:var(--ink)">Your details</h3>
+          <div class="field"><label>Name</label><input name="name" value="${esc(me.name)}" required></div>
+          <div class="field"><label>Email</label><input value="${esc(me.email)}" disabled></div>
+          <div class="field"><label>Mobile</label><input name="phone" value="${esc(me.phone || '')}" maxlength="10"></div>
+          <button class="btn">Save</button></form>
+        <form class="card" id="pw" style="max-width:520px"><h3 style="font-family:var(--sans);color:var(--ink)">Change password</h3>
+          <div class="field"><label>Current password</label><input type="password" name="current" required autocomplete="current-password"></div>
+          <div class="field"><label>New password</label><input type="password" name="next" minlength="6" required autocomplete="new-password"></div>
+          <button class="btn">Update password</button></form>`;
+    },
+  };
+
+  function orderCard(o) {
+    return `<div class="order-card"><div class="top"><b>${esc(o.order_no)}</b><span class="pill ${o.status}">${esc(o.status_label)}</span>
+      <span class="muted small">${fmtDate(o.created_at)}</span><span class="spacer"></span><b>${money(o.total)}</b></div>
+      <div class="imgs">${o.items.map((i) => `<img class="thumb" src="${esc(i.image)}" title="${esc(i.name + ' ' + i.size)} × ${i.qty}" alt="">`).join('')}
+        <span class="small muted" style="align-self:center;margin-left:6px">${o.items.map((i) => `${esc(i.size)} × ${i.qty}`).join(', ')}</span></div>
+      ${o.tracking_no ? `<div class="small">🚚 ${esc(o.courier || 'Courier')} · AWB <b>${esc(o.tracking_no)}</b>${o.expected_delivery ? ` · Expected by ${esc(o.expected_delivery)}` : ''}</div>` : ''}
+      <div class="row" style="margin-top:12px"><button class="btn sm" data-open="${o.id}">View details</button>
+        ${o.status === 'pending_payment' ? `<button class="btn gold sm" data-pay="${o.id}">Complete payment</button>` : ''}
+        ${['delivered', 'cancelled'].includes(o.status) ? `<button class="btn ghost sm" data-re="${o.id}">Buy again</button>` : ''}</div></div>`;
+  }
+
+  async function openOrder(id) {
+    const o = await api('/api/my/orders/' + id);
+    modal(`<h2 style="font-size:1.4rem">Order ${esc(o.order_no)}</h2>
+      <div class="row small"><span class="pill ${o.status}">${esc(o.status_label)}</span><span class="pill ${o.payment_status}">Payment: ${esc(o.payment_status)}</span><span class="muted">${payLabel(o.payment_method)} · ${fmtDate(o.created_at)}</span></div>
+      ${trackerHTML(o)}
+      ${o.tracking_no ? `<div class="msg info">Shipped via <b>${esc(o.courier || 'courier')}</b> · Tracking no. <b>${esc(o.tracking_no)}</b>${o.expected_delivery ? ` · Expected by <b>${esc(o.expected_delivery)}</b>` : ''}</div>` : ''}
+      <div class="grid2" style="gap:20px;margin-top:16px"><div><h3 style="font-family:var(--sans);font-size:.95rem;color:var(--ink)">Delivery address</h3><p class="small">${addressHTML(o.address)}</p></div>
+        <div><h3 style="font-family:var(--sans);font-size:.95rem;color:var(--ink)">Updates</h3>${timelineHTML(o.events)}</div></div>
+      ${itemsHTML(o)}
+      <div class="row" style="margin-top:18px">${['pending_payment', 'placed', 'confirmed'].includes(o.status) ? '<button class="btn danger sm" id="cancelO">Cancel order</button>' : ''}
+        <button class="btn ghost sm" id="printO">Print invoice</button></div>`, (m, close) => {
+      $('#cancelO', m) && ($('#cancelO', m).onclick = async () => {
+        if (!confirm('Cancel this order?')) return;
+        try { await api(`/api/my/orders/${o.id}/cancel`, { method: 'POST' }); toast('Order cancelled'); close(); show(current); } catch (e) { toast(e.message, true); }
+      });
+      $('#printO', m).onclick = () => printInvoice(o);
+    });
+  }
+
+  function printInvoice(o) {
+    const w = window.open('', '_blank');
+    w.document.write(`<html><head><title>Invoice ${esc(o.order_no)}</title><link rel="stylesheet" href="/css/style.css"><style>body{background:#fff;padding:30px}</style></head><body>
+      <div class="row"><img src="/img/logo.svg" style="height:60px"><div class="spacer"></div><div style="text-align:right"><h2 style="margin:0">Tax Invoice</h2><div class="small">Order ${esc(o.order_no)}<br>${fmtDate(o.created_at)}</div></div></div>
+      <hr><div class="grid2"><div class="small"><b>Sold by</b><br>${esc(STORE.store_name)}<br>FSSAI ${esc(STORE.fssai_no)}<br>${esc(STORE.support_email)}</div><div class="small"><b>Ship to</b><br>${addressHTML(o.address)}</div></div><br>
+      ${itemsHTML(o)}<p class="small muted">Payment: ${payLabel(o.payment_method)} (${esc(o.payment_status)})</p><script>onload=()=>print()<\/script></body></html>`);
+    w.document.close();
+  }
+
+  let current = 'overview';
+  async function show(v) {
+    if (!views[v]) v = 'overview';
+    current = v; history.replaceState(null, '', location.pathname + location.search + '#' + v);
+    $$('#nav [data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    try { $('#view').innerHTML = await views[v](); } catch (e) { $('#view').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
+    bind(v);
+  }
+  function bind(v) {
+    if (v === 'track' && $('#trk')) {
+      const draw = async () => {
+        const o = await api('/api/my/orders/' + $('#trk').value);
+        $('#trkBox').innerHTML = `<div class="card">${trackerHTML(o)}${o.tracking_no ? `<div class="msg info">Courier: <b>${esc(o.courier || '-')}</b> · AWB: <b>${esc(o.tracking_no)}</b>${o.expected_delivery ? ` · Expected by <b>${esc(o.expected_delivery)}</b>` : ''}</div>` : `<p class="small muted">Courier details will appear here once your order ships. Usually delivered in ${esc(STORE.delivery_days)} days.</p>`}
+          <div class="grid2" style="gap:20px"><div>${timelineHTML(o.events)}</div><div class="small"><b>Delivering to</b><br>${addressHTML(o.address)}</div></div></div>`;
+      };
+      $('#trk').onchange = draw; draw();
+    }
+    if (v === 'addresses') {
+      $('#addAddr').onclick = () => modal(`<h2 style="font-size:1.3rem">New address</h2><form id="af">
+        <div class="grid2"><div class="field"><label>Full name</label><input name="name" required value="${esc(me.name)}"></div><div class="field"><label>Mobile</label><input name="phone" required maxlength="10" value="${esc(me.phone || '')}"></div></div>
+        <div class="field"><label>House / flat, street</label><input name="line1" required></div><div class="field"><label>Area, landmark</label><input name="line2"></div>
+        <div class="grid3"><div class="field"><label>Pincode</label><input name="pincode" required maxlength="6"></div><div class="field"><label>City</label><input name="city" required></div><div class="field"><label>State</label><input name="state" required></div></div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="is_default" style="width:auto"> Make this my default address</label><br><button class="btn">Save</button></form>`, (m, close) => {
+        $('#af', m).onsubmit = async (e) => {
+          e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); d.is_default = !!d.is_default;
+          try { await api('/api/my/addresses', { method: 'POST', body: d }); close(); toast('Address saved'); show('addresses'); } catch (err) { toast(err.message, true); }
+        };
+      });
+    }
+    if (v === 'profile') {
+      $('#prof').onsubmit = async (e) => {
+        e.preventDefault();
+        try { const u = await api('/api/my/profile', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); Auth.set(Auth.token, u); Object.assign(me, u); toast('Profile updated'); } catch (err) { toast(err.message, true); }
+      };
+      $('#pw').onsubmit = async (e) => {
+        e.preventDefault();
+        try { const r = await api('/api/my/password', { method: 'PUT', body: Object.fromEntries(new FormData(e.target)) }); if (r.token) Auth.set(r.token, Auth.user); e.target.reset(); toast('Password changed — other devices have been signed out'); } catch (err) { toast(err.message, true); }
+      };
+    }
+  }
+
+  $('#view').addEventListener('click', async (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.open) openOrder(t.dataset.open);
+    if (t.dataset.re) {
+      const o = orders.find((x) => x.id == t.dataset.re);
+      const products = await api('/api/products');
+      let added = 0;
+      for (const i of o.items) { const p = products.find((x) => x.id === i.id); if (p && p.stock > 0) { Cart.add(p, Math.min(i.qty, p.stock)); added++; } }
+      if (!added) toast('These items are currently unavailable', true);
+    }
+    if (t.dataset.pay) {
+      try {
+        const r = await api(`/api/my/orders/${t.dataset.pay}/pay`, { method: 'POST' });
+        if (r.demo) await api(`/api/orders/${r.order.id}/demo-pay`, { method: 'POST' });
+        else await payWithRazorpay(r.razorpay, r.order, { name: r.order.address.name, email: me.email, contact: r.order.address.phone });
+        toast('Payment received — thank you!'); show(current);
+      } catch (err) { toast(err.message, true); }
+    }
+    if (t.dataset.def) { await api(`/api/my/addresses/${t.dataset.def}/default`, { method: 'PUT' }); show('addresses'); }
+    if (t.dataset.del && confirm('Delete this address?')) { await api(`/api/my/addresses/${t.dataset.del}`, { method: 'DELETE' }); show('addresses'); }
+  });
+  $('#nav').onclick = (e) => e.target.dataset.v && show(e.target.dataset.v);
+  window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+  await show(location.hash.slice(1) || 'overview');
+  if (params.get('placed')) { toast('🎉 Order placed successfully!'); openOrder(params.get('placed')); history.replaceState(null, '', '/account#' + current); }
+  if (params.get('unpaid')) { toast('Payment not completed — tap “Complete payment” to try again', true); history.replaceState(null, '', '/account#' + current); }
+})();
+</script>
+</body>
+</html>

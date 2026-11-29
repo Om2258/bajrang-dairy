@@ -1,0 +1,38 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+# One web service with a persistent disk so the SQLite database (orders, users, settings) survives restarts and deploys.
+services:
+  - type: web
+    name: bajrang-dairy
+    runtime: node
+    plan: starter            # disks need a paid instance (the free plan wipes files on every restart)
+    region: singapore        # closest Render region to India
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/config
+    autoDeploy: true         # every push to GitHub redeploys the site
+    disk:
+      name: store-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production    # also makes the server listen on 0.0.0.0
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATA_DIR
+        value: /var/data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_SECRET
+        generateValue: true
+      # Render asks for these when you create the service — they are never stored in GitHub
+      - key: OWNER_EMAIL
+        sync: false
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: DEV_EMAIL
+        sync: false
+      - key: DEV_PASSWORD
+        sync: false
+      - key: SITE_URL
+        sync: false

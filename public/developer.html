@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Developer Console — Bajrang Dairy</title>
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dash">
+<div class="dash-layout">
+  <aside class="side dev">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt=""><div><b>Dev Console</b><small>Bajrang Dairy</small></div></a>
+    <nav id="nav">
+      <button data-v="health">🩺 System Health</button>
+      <button data-v="payments">💳 Payments &amp; Config</button>
+      <button data-v="email">✉️ Email &amp; Site</button>
+      <button data-v="users">🔑 Users &amp; Roles</button>
+      <button data-v="logs">📜 Logs</button>
+      <button data-v="maintenance">🛠️ Maintenance</button>
+      <button data-v="api">📘 API Reference</button>
+    </nav>
+    <div class="who" id="who"></div>
+  </aside>
+  <main class="main-area" id="view"><div class="empty">Loading…</div></main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  const me = await Auth.require(['developer']);
+  if (!me) return;
+  $('#who').innerHTML = `Signed in as <b style="color:#fff">${esc(me.name)}</b><br><a href="/owner">Owner panel</a> · <a href="/">Store</a> · <button id="lo">Logout</button>`;
+  $('#lo').onclick = Auth.logout;
+  let logFilter = { level: 'all', q: '' }, autoTimer;
+  const up = (s) => { const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return (d ? d + 'd ' : '') + (h ? h + 'h ' : '') + m + 'm'; };
+
+  const views = {
+    async health() {
+      const h = await api('/api/dev/health');
+      return `<div class="page-head"><h1>System Health</h1><span class="pill on">● ${esc(h.status.toUpperCase())}</span><button class="btn ghost sm" data-v2="health">↻ Refresh</button></div>
+        <div class="kpis">
+          <div class="kpi"><span>Uptime</span><b>${up(h.uptime_s)}</b></div>
+          <div class="kpi"><span>Requests / hour</span><b>${h.requests_1h}</b></div>
+          <div class="kpi"><span>Avg response</span><b>${h.avg_ms_1h} ms</b></div>
+          <div class="kpi ${h.errors_24h ? 'alert' : ''}"><span>Errors (24h)</span><b>${h.errors_24h}</b></div>
+          <div class="kpi"><span>Memory (RSS)</span><b>${h.memory_mb} MB</b></div>
+          <div class="kpi"><span>Database</span><b>${h.db_size_kb} KB</b></div>
+        </div>
+        <div class="two-col"><div class="panel"><h3>Runtime</h3><table class="t"><tbody>
+          <tr><td>Node.js</td><td class="mono">${esc(h.node)}</td></tr><tr><td>Platform</td><td class="mono">${esc(h.platform)}</td></tr>
+          <tr><td>Heap used</td><td class="mono">${h.heap_mb} MB</td></tr><tr><td>Load average</td><td class="mono">${h.load.join(' / ')}</td></tr>
+          <tr><td>Env overrides</td><td class="mono">${h.env_overrides.join(', ') || 'none'}</td></tr></tbody></table></div>
+        <div class="panel"><h3>Services</h3><table class="t"><tbody>
+          <tr><td>Razorpay</td><td><span class="pill ${h.payments.razorpay === 'not configured' ? 'warn' : 'on'}">${esc(h.payments.razorpay)}</span></td></tr>
+          <tr><td>Payment webhook</td><td><span class="pill ${h.payments.webhook ? 'on' : 'warn'}">${h.payments.webhook ? 'configured' : 'not set'}</span></td></tr>
+          <tr><td>Email (SMTP)</td><td><span class="pill ${h.email === 'not configured' ? 'warn' : 'on'}">${esc(h.email)}</span></td></tr>
+          <tr><td>Site URL</td><td><span class="pill ${h.site_url ? 'on' : 'warn'}">${esc(h.site_url || 'not set')}</span></td></tr>
+          <tr><td>Demo payments</td><td><span class="pill ${h.payments.demo ? 'warn' : 'off'}">${h.payments.demo ? 'allowed' : 'off'}</span></td></tr>
+          <tr><td>Maintenance mode</td><td><span class="pill ${h.maintenance_mode ? 'error' : 'on'}">${h.maintenance_mode ? 'ON — orders blocked' : 'off'}</span></td></tr></tbody></table>
+          <h3 style="margin-top:16px">Records</h3><table class="t"><tbody>${Object.entries(h.counts).map(([k, v]) => `<tr><td>${k}</td><td class="num mono">${v}</td></tr>`).join('')}</tbody></table></div></div>`;
+    },
+
+    async payments() {
+      const s = await api('/api/dev/settings');
+      return `<div class="page-head"><h1>Payments &amp; Config</h1></div>
+        <form id="pf"><div class="two-col"><div class="panel"><h3>Razorpay</h3>
+          <p class="small muted">Get keys from <b>Razorpay Dashboard → Settings → API Keys</b>. Use <span class="mono">rzp_test_…</span> keys while testing and switch to <span class="mono">rzp_live_…</span> to accept real money. Keys set as environment variables override these.</p>
+          <div class="field"><label>Key ID</label><input name="razorpay_key_id" class="mono" value="${esc(s.razorpay_key_id)}" placeholder="rzp_test_xxxxxxxx" autocomplete="off"></div>
+          <div class="field"><label>Key secret</label><input name="razorpay_key_secret" class="mono" type="password" value="${esc(s.razorpay_key_secret)}" placeholder="Not set" autocomplete="new-password"></div>
+          <div class="field"><label>Webhook secret</label><input name="razorpay_webhook_secret" class="mono" type="password" value="${esc(s.razorpay_webhook_secret)}" placeholder="Not set" autocomplete="new-password">
+            <div class="small muted" style="margin-top:4px">Webhook URL: <span class="mono">${esc(location.origin)}/api/webhooks/razorpay</span> · events: <span class="mono">payment.captured</span>, <span class="mono">order.paid</span></div></div></div>
+        <div class="panel"><h3>Testing</h3>
+          <div class="setting-row"><div><b>Allow demo payments</b><div class="small muted">When Razorpay keys are missing, show a “Test payment” option at checkout so the full flow can be tested. Automatically hidden once keys are added.</div></div><label class="switch"><input type="checkbox" name="demo_payments" ${s.demo_payments === '1' ? 'checked' : ''}><span></span></label></div>
+        </div></div><button class="btn">Save configuration</button></form>`;
+    },
+
+    async email() {
+      const s = await api('/api/dev/settings');
+      return `<div class="page-head"><h1>Email &amp; Site</h1></div>
+        <form id="ef"><div class="two-col"><div class="panel"><h3>Outgoing email (SMTP)</h3>
+          <p class="small muted">Used for password-reset emails (and order emails later). Use the SMTP details from your domain’s email (Hostinger, Zoho, Google Workspace) or a service like Brevo. For Gmail, create an <b>App Password</b> — your normal Gmail password will not work.</p>
+          <div class="grid2"><div class="field"><label>SMTP host</label><input name="smtp_host" class="mono" value="${esc(s.smtp_host)}" placeholder="smtp.hostinger.com"></div>
+            <div class="field"><label>Port</label><select name="smtp_port">${['587', '465', '25', '2525'].map((p) => `<option ${s.smtp_port === p ? 'selected' : ''}>${p}</option>`).join('')}</select></div></div>
+          <div class="field"><label>Username</label><input name="smtp_user" class="mono" value="${esc(s.smtp_user)}" placeholder="care@yourdomain.in" autocomplete="off"></div>
+          <div class="field"><label>Password</label><input name="smtp_pass" class="mono" type="password" value="${esc(s.smtp_pass)}" placeholder="Not set" autocomplete="new-password"></div>
+          <div class="field"><label>From name &amp; address (optional)</label><input name="mail_from" value="${esc(s.mail_from)}" placeholder="Bajrang Dairy &lt;care@yourdomain.in&gt;"></div></div>
+        <div><div class="panel"><h3>Website address</h3>
+          <p class="small muted">The public address of the live site. Password-reset links in emails use this. Leave empty while testing on your computer.</p>
+          <div class="field"><label>Site URL</label><input name="site_url" class="mono" value="${esc(s.site_url)}" placeholder="https://bajrangdairy.in"></div></div>
+          <div class="panel"><h3>Send a test email</h3><p class="small muted">Save first, then send a test to check the settings work.</p>
+            <div class="row"><input id="testTo" type="email" value="${esc(me.email.endsWith('.test') ? '' : me.email)}" placeholder="you@example.com" style="flex:1"><button type="button" class="btn ghost sm" id="testMail">Send test</button></div></div></div>
+        </div><button class="btn">Save email settings</button></form>`;
+    },
+
+    async users() {
+      const list = await api('/api/dev/users');
+      return `<div class="page-head"><h1>Users &amp; Roles</h1><input id="uq" placeholder="Filter…" style="width:220px"></div>
+        <p class="small muted">Roles: <span class="pill customer">customer</span> can shop · <span class="pill owner">owner</span> runs the store dashboard · <span class="pill developer">developer</span> has full access.</p>
+        <div class="panel" style="padding:0"><table class="t" id="ut"><thead><tr><th>#</th><th>Name</th><th>Email</th><th>Joined</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>
+        ${list.map((u) => `<tr data-s="${esc((u.name + ' ' + u.email).toLowerCase())}"><td class="mono">${u.id}</td><td><b>${esc(u.name)}</b></td><td>${esc(u.email)}</td><td class="small">${fmtDay(u.created_at)}</td>
+          <td><select data-role="${u.id}" style="width:auto;padding:5px 8px" ${u.id === me.id ? 'disabled' : ''}>${['customer', 'owner', 'developer'].map((r) => `<option ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></td>
+          <td><span class="pill ${u.active ? 'on' : 'off'}">${u.active ? 'active' : 'disabled'}</span></td>
+          <td class="row" style="gap:6px">${u.id === me.id ? '<span class="small muted">you</span>' : `<button class="btn ghost sm" data-act="${u.id}" data-to="${u.active ? 0 : 1}">${u.active ? 'Disable' : 'Enable'}</button>`}<button class="btn ghost sm" data-pw="${u.id}">Reset password</button></td></tr>`).join('')}
+        </tbody></table></div>`;
+    },
+
+    async logs() {
+      const list = await api('/api/dev/logs?' + new URLSearchParams(logFilter));
+      return `<div class="page-head"><h1>Logs</h1><label class="row small" style="margin:0"><input type="checkbox" id="auto" style="width:auto" ${autoTimer ? 'checked' : ''}> Auto-refresh</label><button class="btn danger sm" id="clr">Clear logs</button></div>
+        <div class="toolbar"><select id="ll">${['all', 'info', 'warn', 'error'].map((l) => `<option ${logFilter.level === l ? 'selected' : ''}>${l}</option>`).join('')}</select><input id="lq" placeholder="Search path or message" value="${esc(logFilter.q)}"></div>
+        <div class="panel" style="padding:0">${list.length ? `<table class="t mono"><thead><tr><th>Time</th><th>Level</th><th>Request</th><th class="num">Status</th><th class="num">ms</th><th>User</th><th>Message</th></tr></thead><tbody>
+          ${list.map((l) => `<tr><td style="white-space:nowrap">${fmtDate(l.created_at)}</td><td><span class="pill ${l.level}">${l.level}</span></td><td>${esc(l.method || '')} ${esc(l.path || '')}</td><td class="num">${l.status ?? ''}</td><td class="num">${l.ms ?? ''}</td><td>${l.user_id ?? ''}</td>
+            <td style="max-width:380px;white-space:pre-wrap;word-break:break-word">${esc(l.msg || '')}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No log entries.</div>'}</div>`;
+    },
+
+    async maintenance() {
+      const s = await api('/api/dev/settings');
+      return `<div class="page-head"><h1>Maintenance</h1></div>
+        <div class="panel"><div class="setting-row"><div><b>Maintenance mode</b><div class="small muted">Shows a banner on the store and blocks new orders from customers. Owner and developer accounts can still place orders to test.</div></div>
+          <label class="switch"><input type="checkbox" id="mm" ${s.maintenance_mode === '1' ? 'checked' : ''}><span></span></label></div>
+        <div class="setting-row"><div><b>Download database backup</b><div class="small muted">A full SQLite snapshot of products, orders, users and settings. Store it somewhere safe — it contains customer data.</div></div><button class="btn sm" id="bk">⬇ Download backup</button></div></div>
+        <div class="panel"><h3>Deployment checklist</h3><ul class="small" style="line-height:2">
+          <li>Set <span class="mono">APP_SECRET</span> to a long random value in <span class="mono">.env</span></li>
+          <li>Change the default owner and developer passwords (Users &amp; Roles → Reset password)</li>
+          <li>Add <b>live</b> Razorpay keys and the webhook secret, then turn off demo payments</li>
+          <li>Serve the site over HTTPS (Nginx/Caddy reverse proxy, or a host like Render/Railway)</li>
+          <li>Schedule regular database backups of <span class="mono">data/store.db</span></li></ul></div>`;
+    },
+
+    async api() {
+      const groups = {
+        Public: [['POST', '/api/auth/forgot'], ['POST', '/api/auth/reset'], ['GET', '/api/config'], ['GET', '/api/products'], ['GET', '/api/products/:slug'], ['GET', '/api/delivery/check/:pincode'], ['POST', '/api/coupons/validate'], ['POST', '/api/auth/register'], ['POST', '/api/auth/login']],
+        Customer: [['GET', '/api/auth/me'], ['POST', '/api/orders'], ['POST', '/api/orders/:id/verify'], ['GET', '/api/my/orders'], ['GET', '/api/my/orders/:id'], ['POST', '/api/my/orders/:id/cancel'], ['POST', '/api/my/orders/:id/pay'], ['GET/POST/DELETE', '/api/my/addresses'], ['PUT', '/api/my/profile'], ['PUT', '/api/my/password']],
+        Owner: [['GET', '/api/owner/stats'], ['GET', '/api/owner/orders'], ['PUT', '/api/owner/orders/:id'], ['GET/POST/PUT/DELETE', '/api/owner/products'], ['GET', '/api/owner/customers'], ['GET/POST/DELETE', '/api/owner/coupons'], ['GET/PUT', '/api/owner/settings']],
+        Developer: [['POST', '/api/dev/test-email'], ['GET', '/api/dev/health'], ['GET/PUT', '/api/dev/settings'], ['GET/PUT', '/api/dev/users'], ['GET/DELETE', '/api/dev/logs'], ['GET', '/api/dev/backup']],
+        Webhooks: [['POST', '/api/webhooks/razorpay']],
+      };
+      return `<div class="page-head"><h1>API Reference</h1></div><p class="small muted">All endpoints return JSON. Authenticated calls need <span class="mono">Authorization: Bearer &lt;token&gt;</span> (from login). Tokens last 7 days.</p>
+        ${Object.entries(groups).map(([g, list]) => `<div class="panel"><h3>${g}</h3><table class="t mono"><tbody>${list.map(([m, p]) => `<tr><td style="width:170px"><span class="pill info">${m}</span></td><td>${p}</td></tr>`).join('')}</tbody></table></div>`).join('')}`;
+    },
+  };
+
+  let current;
+  async function show(v) {
+    if (!views[v]) v = 'health';
+    current = v; history.replaceState(null, '', '#' + v);
+    if (v !== 'logs' && autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    $$('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    try { $('#view').innerHTML = await views[v](); } catch (e) { $('#view').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
+    bind(v);
+  }
+  function bind(v) {
+    if (v === 'payments') $('#pf').onsubmit = async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(e.target)); d.demo_payments = e.target.demo_payments.checked ? '1' : '0';
+      try { await api('/api/dev/settings', { method: 'PUT', body: d }); toast('Configuration saved'); show('payments'); } catch (err) { toast(err.message, true); }
+    };
+    if (v === 'email') {
+      $('#ef').onsubmit = async (e) => {
+        e.preventDefault();
+        const d = Object.fromEntries(new FormData(e.target));
+        if (d.site_url && !/^https?:\/\/[^\s/]+/.test(d.site_url)) return toast('Site URL must start with https://', true);
+        try { await api('/api/dev/settings', { method: 'PUT', body: d }); toast('Email settings saved'); show('email'); } catch (err) { toast(err.message, true); }
+      };
+      $('#testMail').onclick = async () => {
+        const to = $('#testTo').value.trim(); if (!to) return toast('Enter an email address', true);
+        const b = $('#testMail'); b.disabled = true; b.textContent = 'Sending…';
+        try { await api('/api/dev/test-email', { method: 'POST', body: { to } }); toast('Test email sent to ' + to); } catch (err) { toast(err.message, true); }
+        b.disabled = false; b.textContent = 'Send test';
+      };
+    }
+    if (v === 'users') $('#uq').oninput = (e) => $$('#ut tbody tr').forEach((r) => r.classList.toggle('hidden', !r.dataset.s.includes(e.target.value.toLowerCase())));
+    if (v === 'logs') {
+      $('#ll').onchange = (e) => { logFilter.level = e.target.value; show('logs'); };
+      let t; $('#lq').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { logFilter.q = e.target.value; show('logs').then(() => $('#lq').focus()); }, 400); };
+      $('#clr').onclick = async () => { if (confirm('Delete all log entries?')) { await api('/api/dev/logs', { method: 'DELETE' }); show('logs'); } };
+      $('#auto').onchange = (e) => { clearInterval(autoTimer); autoTimer = e.target.checked ? setInterval(() => current === 'logs' && show('logs'), 5000) : null; };
+    }
+    if (v === 'maintenance') {
+      $('#mm').onchange = async (e) => { await api('/api/dev/settings', { method: 'PUT', body: { maintenance_mode: e.target.checked ? '1' : '0' } }); toast('Maintenance mode ' + (e.target.checked ? 'ON' : 'OFF')); };
+      $('#bk').onclick = async () => {
+        const r = await fetch('/api/dev/backup', { headers: { Authorization: 'Bearer ' + Auth.token } });
+        if (!r.ok) return toast('Backup failed', true);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `bajrang-dairy-backup-${new Date().toISOString().slice(0, 10)}.db`; a.click();
+      };
+    }
+  }
+  $('#view').addEventListener('change', async (e) => {
+    const sel = e.target.closest('[data-role]'); if (!sel) return;
+    try { await api('/api/dev/users/' + sel.dataset.role, { method: 'PUT', body: { role: sel.value } }); toast('Role updated'); } catch (err) { toast(err.message, true); show('users'); }
+  });
+  $('#view').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.v2) show(b.dataset.v2);
+    if (b.dataset.act) { try { await api('/api/dev/users/' + b.dataset.act, { method: 'PUT', body: { active: b.dataset.to === '1' } }); show('users'); } catch (err) { toast(err.message, true); } }
+    if (b.dataset.pw) {
+      const pw = prompt('New password for this user (min 6 characters):');
+      if (pw) { try { await api('/api/dev/users/' + b.dataset.pw, { method: 'PUT', body: { password: pw } }); toast('Password reset'); } catch (err) { toast(err.message, true); } }
+    }
+  });
+  $('#nav').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); };
+  show(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

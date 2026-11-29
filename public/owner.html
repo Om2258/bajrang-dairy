@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner Dashboard — Bajrang Dairy</title>
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="dash">
+<div class="dash-layout">
+  <aside class="side">
+    <a class="brand" href="/"><img src="/img/logo.svg" alt=""><div><b>Bajrang Dairy</b><small>Owner panel</small></div></a>
+    <nav id="nav">
+      <button data-v="overview">📊 Overview</button>
+      <button data-v="orders">📦 Orders</button>
+      <button data-v="products">🫙 Products &amp; Stock</button>
+      <button data-v="customers">👥 Customers</button>
+      <button data-v="coupons">🏷️ Coupons</button>
+      <button data-v="settings">⚙️ Store Settings</button>
+    </nav>
+    <div class="who" id="who"></div>
+  </aside>
+  <main class="main-area" id="view"><div class="empty">Loading…</div></main>
+</div>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  const me = await Auth.require(['owner', 'developer']);
+  if (!me) return;
+  await loadStore();
+  $('#who').innerHTML = `Signed in as <b style="color:#fff">${esc(me.name)}</b><br>${me.role === 'developer' ? '<a href="/developer">Developer panel</a> · ' : ''}<a href="/">View store</a> · <button id="lo">Logout</button>`;
+  $('#lo').onclick = Auth.logout;
+  let orderFilter = { status: 'all', q: '' };
+
+  const views = {
+    async overview() {
+      const s = await api('/api/owner/stats');
+      const days = [];
+      for (let i = 29; i >= 0; i--) { const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); const f = s.days.find((x) => x.d === d); days.push({ d, revenue: f?.revenue || 0, orders: f?.orders || 0 }); }
+      const max = Math.max(1, ...days.map((d) => d.revenue));
+      return `<div class="page-head"><h1>Overview</h1><a class="btn sm" href="#orders">Manage orders</a></div>
+        <div class="kpis">
+          <div class="kpi"><span>Today’s sales</span><b>${money(s.revenue_today)}</b></div>
+          <div class="kpi"><span>This month</span><b>${money(s.revenue_month)}</b></div>
+          <div class="kpi"><span>Lifetime sales</span><b>${money(s.revenue_total)}</b></div>
+          <div class="kpi ${s.orders_to_ship ? 'alert' : ''}"><span>To pack &amp; ship</span><b>${s.orders_to_ship}</b></div>
+          <div class="kpi"><span>In transit</span><b>${s.orders_in_transit}</b></div>
+          <div class="kpi"><span>Customers</span><b>${s.customers}</b></div>
+        </div>
+        <div class="two-col">
+          <div class="panel"><h3>Sales — last 30 days</h3>
+            <div class="chart">${days.map((d) => `<div class="bar" style="height:${d.revenue / max * 100}%" data-tip="${new Date(d.d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}: ${money(d.revenue)} · ${d.orders} orders"></div>`).join('')}</div>
+            <div class="row small muted" style="justify-content:space-between;margin-top:6px"><span>30 days ago</span><span>Today</span></div></div>
+          <div class="panel"><h3>⚠️ Low stock</h3>${s.low_stock.length ? `<table class="t"><tbody>${s.low_stock.map((p) => `<tr><td>${esc(p.name)}<div class="small muted">${esc(p.size_label)}</div></td><td class="num"><span class="pill ${p.stock ? 'warn' : 'error'}">${p.stock} left</span></td></tr>`).join('')}</tbody></table>` : '<p class="muted small">All products are well stocked.</p>'}</div>
+        </div>
+        <div class="panel"><h3>Top selling</h3>${s.top_products.length ? `<table class="t"><thead><tr><th>Product</th><th>Size</th><th class="num">Units sold</th><th class="num">Revenue</th></tr></thead><tbody>${s.top_products.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.size)}</td><td class="num">${p.qty}</td><td class="num">${money(p.revenue)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted small">No sales yet.</p>'}</div>`;
+    },
+
+    async orders() {
+      const qs = new URLSearchParams(orderFilter).toString();
+      const list = await api('/api/owner/orders?' + qs);
+      return `<div class="page-head"><h1>Orders</h1><button class="btn ghost sm" id="csv">⬇ Export CSV</button></div>
+        <div class="toolbar"><input id="oq" placeholder="Search order no, name, phone, city…" value="${esc(orderFilter.q)}">
+          <select id="os"><option value="all">All statuses</option>${Object.entries(STATUS_LABEL).map(([k, v]) => `<option value="${k}" ${orderFilter.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="panel" style="padding:0">${list.length ? `<table class="t"><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Items</th><th>Payment</th><th>Status</th><th class="num">Total</th></tr></thead><tbody>
+          ${list.map((o) => `<tr class="click" data-o="${o.id}"><td><b>${esc(o.order_no)}</b></td><td class="small">${fmtDate(o.created_at)}</td>
+            <td>${esc(o.address.name)}<div class="small muted">${esc(o.address.city)} · ${esc(o.address.pincode)}</div></td>
+            <td class="small">${o.items.map((i) => `${esc(i.size)} × ${i.qty}`).join('<br>')}</td>
+            <td><span class="pill ${o.payment_status}">${esc(o.payment_status)}</span><div class="small muted">${payLabel(o.payment_method)}</div></td>
+            <td><span class="pill ${o.status}">${esc(o.status_label)}</span></td><td class="num"><b>${money(o.total)}</b></td></tr>`).join('')}
+          </tbody></table>` : '<div class="empty">No orders found.</div>'}</div>`;
+    },
+
+    async products() {
+      const list = await api('/api/owner/products');
+      window._products = list;
+      return `<div class="page-head"><h1>Products &amp; Stock</h1><button class="btn sm" id="addP">+ Add product</button></div>
+        <div class="panel" style="padding:0"><table class="t"><thead><tr><th></th><th>Product</th><th>Size</th><th class="num">Price</th><th class="num">MRP</th><th class="num">Stock</th><th>Status</th><th></th></tr></thead><tbody>
+        ${list.map((p) => `<tr><td><img class="thumb" src="${esc(p.image)}" alt=""></td><td><b>${esc(p.name)}</b><div class="small muted">${esc(p.category)}${p.badge ? ' · ' + esc(p.badge) : ''}</div></td><td>${esc(p.size_label)}</td>
+          <td class="num">${money(p.price)}</td><td class="num muted">${p.mrp ? money(p.mrp) : '-'}</td>
+          <td class="num"><div class="row" style="justify-content:flex-end;gap:6px"><input type="number" min="0" value="${p.stock}" data-stock="${p.id}" style="width:80px;padding:6px 8px;text-align:right"></div></td>
+          <td><span class="pill ${p.active ? 'on' : 'off'}">${p.active ? 'Live' : 'Hidden'}</span></td>
+          <td><button class="btn ghost sm" data-edit="${p.id}">Edit</button></td></tr>`).join('')}
+        </tbody></table></div><p class="small muted">Tip: change the stock number and press Enter to save it quickly.</p>`;
+    },
+
+    async customers() {
+      const list = await api('/api/owner/customers');
+      return `<div class="page-head"><h1>Customers</h1><span class="muted">${list.length} registered</span></div>
+        <div class="panel" style="padding:0">${list.length ? `<table class="t"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th><th class="num">Orders</th><th class="num">Total spent</th><th>Last order</th></tr></thead><tbody>
+        ${list.map((c) => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.email)}</td><td>${esc(c.phone || '-')}</td><td class="small">${fmtDay(c.created_at)}</td><td class="num">${c.orders}</td><td class="num">${money(c.spent)}</td><td class="small">${c.last_order ? fmtDay(c.last_order) : '-'}</td></tr>`).join('')}
+        </tbody></table>` : '<div class="empty">No customers yet.</div>'}</div>`;
+    },
+
+    async coupons() {
+      const list = await api('/api/owner/coupons');
+      return `<div class="page-head"><h1>Coupons</h1></div>
+        <div class="two-col"><div class="panel" style="padding:0">${list.length ? `<table class="t"><thead><tr><th>Code</th><th>Discount</th><th class="num">Min order</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>
+          ${list.map((c) => `<tr><td><b class="mono">${esc(c.code)}</b></td><td>${c.type === 'percent' ? c.value + '% off' : money(c.value) + ' off'}</td><td class="num">${money(c.min_order)}${c.first_order_only ? '<div class="small muted">first order only</div>' : ''}</td><td class="small">${esc(c.expires_at || 'Never')}</td>
+            <td><span class="pill ${c.active ? 'on' : 'off'}">${c.active ? 'Active' : 'Off'}</span></td>
+            <td><button class="btn ghost sm" data-ctog='${esc(JSON.stringify(c))}'>${c.active ? 'Disable' : 'Enable'}</button> <button class="link-btn" data-cdel="${esc(c.code)}">Delete</button></td></tr>`).join('')}
+          </tbody></table>` : '<div class="empty">No coupons yet.</div>'}</div>
+        <form class="panel" id="cf"><h3>Create coupon</h3>
+          <div class="field"><label>Code</label><input name="code" required placeholder="DIWALI15" style="text-transform:uppercase"></div>
+          <div class="grid2"><div class="field"><label>Type</label><select name="type"><option value="percent">% off</option><option value="flat">₹ off</option></select></div>
+            <div class="field"><label>Value</label><input name="value" type="number" min="1" required></div></div>
+          <div class="grid2"><div class="field"><label>Min. order (₹)</label><input name="min_order" type="number" min="0" value="0"></div>
+            <div class="field"><label>Expires on</label><input name="expires_at" type="date"></div></div>
+          <label style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input type="checkbox" name="first_order_only" style="width:auto"> Only for a customer's first order</label>
+          <button class="btn">Save coupon</button></form></div>`;
+    },
+
+    async settings() {
+      const s = await api('/api/owner/settings');
+      const f = (k, label, type = 'text', hint = '') => `<div class="field"><label>${label}</label><input name="${k}" type="${type}" value="${esc(s[k])}">${hint ? `<div class="small muted" style="margin-top:4px">${hint}</div>` : ''}</div>`;
+      return `<div class="page-head"><h1>Store Settings</h1></div>
+        <form id="sf"><div class="two-col"><div>
+          <div class="panel"><h3>Store details</h3>${f('store_name', 'Store name')}${f('tagline', 'Tagline')}${f('announcement', 'Announcement bar text', 'text', 'Shown at the very top of every page. Leave empty to hide.')}
+            <div class="grid2">${f('support_phone', 'Support phone')}${f('support_email', 'Support email', 'email')}</div>${f('fssai_no', 'FSSAI licence number')}${f('support_hours', 'Support hours', 'text', 'e.g. Mon–Sat, 10 am – 7 pm')}</div>
+          <div class="panel"><h3>Business details (policy pages)</h3>
+            <p class="small muted" style="margin-top:-4px">Shown on the <a href="/privacy-policy" target="_blank">Privacy</a>, <a href="/terms" target="_blank">Terms</a>, <a href="/refund-policy" target="_blank">Refund</a>, <a href="/shipping-policy" target="_blank">Shipping</a> and <a href="/contact" target="_blank">Contact</a> pages. Razorpay checks these before approving live payments.</p>
+            ${f('legal_name', 'Registered business name', 'text', 'Exactly as on your GST / shop licence, e.g. Bajrang Dairy Products')}
+            <div class="field"><label>Registered business address</label><textarea name="business_address" rows="3" placeholder="Building, street, area, city, state – pincode">${esc(s.business_address)}</textarea></div>
+            <div class="grid2">${f('gstin', 'GSTIN (if registered)')}${f('jurisdiction_city', 'City for legal disputes', 'text', 'Usually your business city')}</div>
+            ${f('return_window_hours', 'Report damaged items within (hours)', 'number')}</div>
+        </div><div>
+          <div class="panel"><h3>Delivery</h3><div class="grid2">${f('delivery_fee', 'Delivery fee (₹)', 'number')}${f('free_delivery_above', 'Free delivery above (₹)', 'number')}</div>
+            ${f('delivery_days', 'Delivery time (days)', 'text', 'e.g. 3-6')}
+            <div class="field"><label>Serviceable pincodes</label><textarea name="serviceable_pincodes" rows="3" placeholder="Leave empty to deliver all over India">${esc(s.serviceable_pincodes)}</textarea><div class="small muted" style="margin-top:4px">Comma separated. Prefixes work too: “411, 400” covers all Pune &amp; Mumbai pincodes.</div></div></div>
+          <div class="panel"><h3>Cash on delivery</h3>
+            <div class="setting-row"><div><b>Allow COD</b><div class="small muted">Let customers pay when the order arrives</div></div><label class="switch"><input type="checkbox" name="cod_enabled" ${s.cod_enabled === '1' ? 'checked' : ''}><span></span></label></div>
+            ${f('cod_fee', 'COD handling fee (₹)', 'number')}</div>
+        </div></div><button class="btn">Save settings</button></form>`;
+    },
+  };
+
+  function productForm(p = {}) {
+    modal(`<h2 style="font-size:1.3rem">${p.id ? 'Edit product' : 'Add product'}</h2><form id="pf">
+      <div class="grid2"><div class="field"><label>Product name</label><input name="name" required value="${esc(p.name || 'Amrit Shuddh Desi Cow Ghee')}"></div>
+        <div class="field"><label>Size / pack</label><input name="size_label" required value="${esc(p.size_label || '')}" placeholder="1 Litre"></div></div>
+      <div class="grid3"><div class="field"><label>Selling price (₹)</label><input name="price" type="number" min="1" required value="${p.price ?? ''}"></div>
+        <div class="field"><label>MRP (₹)</label><input name="mrp" type="number" min="0" value="${p.mrp ?? ''}"></div>
+        <div class="field"><label>Stock (units)</label><input name="stock" type="number" min="0" value="${p.stock ?? 0}"></div></div>
+      <div class="grid3"><div class="field"><label>Category</label><input name="category" value="${esc(p.category || 'Cow Ghee')}" list="cats"><datalist id="cats"><option>Cow Ghee</option><option>A2 Ghee</option><option>Buffalo Ghee</option></datalist></div>
+        <div class="field"><label>Badge</label><input name="badge" value="${esc(p.badge || '')}" placeholder="Bestseller"></div>
+        <div class="field"><label>Display order</label><input name="sort" type="number" value="${p.sort ?? 0}"></div></div>
+      <div class="field"><label>Short tagline</label><input name="tagline" value="${esc(p.tagline || '')}"></div>
+      <div class="field"><label>Description</label><textarea name="description" rows="4">${esc(p.description || '')}</textarea></div>
+      <div class="grid2"><div class="field"><label>Image</label><select name="image">${['/img/design/amrit-cow-ghee-1l.jpg', '/img/design/amrit-bilona-a2-ghee-500ml.jpg', '/img/design/amrit-cow-ghee-5l.jpg', '/img/design/amrit-buffalo-ghee-1l.jpg', '/img/design/hero.jpg', '/img/jar.svg', '/img/jar-a2.svg', '/img/jar-buffalo.svg', '/img/tin.svg', '/img/label.webp'].concat(p.image && ![ '/img/design/amrit-cow-ghee-1l.jpg', '/img/design/amrit-bilona-a2-ghee-500ml.jpg', '/img/design/amrit-cow-ghee-5l.jpg', '/img/design/amrit-buffalo-ghee-1l.jpg', '/img/design/hero.jpg', '/img/jar.svg', '/img/jar-a2.svg', '/img/jar-buffalo.svg', '/img/tin.svg', '/img/label.webp'].includes(p.image) ? [p.image] : []).map((i) => `<option ${p.image === i ? 'selected' : ''}>${i}</option>`).join('')}</select><div class="small muted" style="margin-top:4px">Or paste an image URL below</div><input name="image_url" placeholder="https://…" style="margin-top:6px"></div>
+        <div class="field"><label>URL slug</label><input name="slug" value="${esc(p.slug || '')}" placeholder="auto-generated"></div></div>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="active" style="width:auto" ${p.active === 0 ? '' : 'checked'}> Show on website</label><br>
+      <div class="row"><button class="btn">${p.id ? 'Save changes' : 'Add product'}</button>${p.id && p.active ? '<button type="button" class="btn danger sm" id="hideP">Remove from store</button>' : ''}</div></form>`, (m, close) => {
+      $('#pf', m).onsubmit = async (e) => {
+        e.preventDefault();
+        const d = Object.fromEntries(new FormData(e.target)); d.active = !!d.active;
+        if (d.image_url) d.image = d.image_url; delete d.image_url;
+        try { await api('/api/owner/products' + (p.id ? '/' + p.id : ''), { method: p.id ? 'PUT' : 'POST', body: d }); close(); toast('Product saved'); show('products'); } catch (err) { toast(err.message, true); }
+      };
+      $('#hideP', m) && ($('#hideP', m).onclick = async () => { if (!confirm('Hide this product from the store?')) return; await api('/api/owner/products/' + p.id, { method: 'DELETE' }); close(); show('products'); });
+    });
+  }
+
+  async function openOrder(id) {
+    const o = await api('/api/owner/orders/' + id);
+    const nextOptions = Object.entries(STATUS_LABEL).filter(([k]) => k !== 'pending_payment');
+    modal(`<div class="row"><h2 style="font-size:1.4rem;margin:0">Order ${esc(o.order_no)}</h2><span class="pill ${o.status}">${esc(o.status_label)}</span><span class="pill ${o.payment_status}">${esc(o.payment_status)}</span></div>
+      <p class="small muted">${fmtDate(o.created_at)} · ${payLabel(o.payment_method)}${o.razorpay_payment_id ? ' · ' + esc(o.razorpay_payment_id) : ''}</p>
+      ${trackerHTML(o)}
+      <div class="grid2" style="gap:20px;margin-top:10px">
+        <div><h3 style="font-family:var(--sans);font-size:.95rem;color:var(--ink)">Ship to</h3><p class="small">${addressHTML(o.address)}</p>
+          <p class="small"><b>Account:</b> ${esc(o.customer_name)} · ${esc(o.customer_email)}${o.customer_phone ? ' · ' + esc(o.customer_phone) : ''}</p>
+          <h3 style="font-family:var(--sans);font-size:.95rem;color:var(--ink)">History</h3>${timelineHTML(o.events)}</div>
+        <form id="uf" class="card" style="padding:16px;align-self:start"><h3 style="font-family:var(--sans);font-size:.95rem;color:var(--ink)">Update delivery</h3>
+          ${o.status === 'pending_payment' ? '<div class="msg info">Customer has not paid yet. You can only cancel this order.</div>' : ''}
+          <div class="field"><label>Status</label><select name="status">${nextOptions.map(([k, v]) => `<option value="${k}" ${o.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+          <div class="grid2"><div class="field"><label>Courier</label><input name="courier" value="${esc(o.courier || '')}" placeholder="Delhivery / India Post" list="couriers"><datalist id="couriers"><option>Delhivery</option><option>Blue Dart</option><option>DTDC</option><option>India Post</option><option>Ekart</option><option>Shadowfax</option><option>Self delivery</option></datalist></div>
+            <div class="field"><label>Tracking / AWB no.</label><input name="tracking_no" value="${esc(o.tracking_no || '')}"></div></div>
+          <div class="field"><label>Expected delivery</label><input name="expected_delivery" type="date" value="${esc(o.expected_delivery || '')}"></div>
+          <div class="field"><label>Note to customer (optional)</label><input name="note" placeholder="e.g. Packed with extra bubble wrap"></div>
+          <div class="field"><label>Payment status</label><select name="payment_status">${['pending', 'paid', 'failed', 'refunded'].map((s) => `<option ${o.payment_status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+          <button class="btn block">Save update</button></form>
+      </div>${itemsHTML(o)}
+      <div class="row" style="margin-top:14px"><button class="btn ghost sm" id="slip">🖨 Print packing slip</button></div>`, (m, close) => {
+      $('#uf', m).onsubmit = async (e) => {
+        e.preventDefault();
+        const d = Object.fromEntries(new FormData(e.target));
+        for (const k of ['courier', 'tracking_no', 'expected_delivery']) if (!d[k]) delete d[k];
+        if (d.status === o.status) delete d.status;
+        try { await api('/api/owner/orders/' + o.id, { method: 'PUT', body: d }); close(); toast('Order updated'); show('orders'); } catch (err) { toast(err.message, true); }
+      };
+      $('#slip', m).onclick = () => {
+        const w = window.open('', '_blank');
+        w.document.write(`<html><head><title>Packing slip ${esc(o.order_no)}</title><link rel="stylesheet" href="/css/style.css"><style>body{background:#fff;padding:30px}</style></head><body>
+          <div class="row"><img src="/img/logo.svg" style="height:60px"><div class="spacer"></div><h2>Packing slip · ${esc(o.order_no)}</h2></div><hr>
+          <div class="grid2"><div style="font-size:1.2rem"><b>SHIP TO</b><br>${addressHTML(o.address)}</div><div class="small"><b>FROM</b><br>${esc(STORE.store_name)}<br>${esc(STORE.support_phone)}<br><br><b>Payment:</b> ${payLabel(o.payment_method)}${o.payment_method === 'cod' && o.payment_status !== 'paid' ? `<br><b style="font-size:1.3rem">COLLECT ${money(o.total)}</b>` : ' (prepaid)'}</div></div><br>
+          ${itemsHTML(o)}<script>onload=()=>print()<\/script></body></html>`);
+        w.document.close();
+      };
+    });
+  }
+
+  let current;
+  async function show(v) {
+    if (!views[v]) v = 'overview';
+    current = v; history.replaceState(null, '', '#' + v);
+    $$('#nav button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+    try { $('#view').innerHTML = await views[v](); } catch (e) { $('#view').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
+    bind(v);
+  }
+  function bind(v) {
+    if (v === 'orders') {
+      let t; $('#oq').oninput = (e) => { clearTimeout(t); t = setTimeout(() => { orderFilter.q = e.target.value; show('orders').then(() => { $('#oq').focus(); $('#oq').setSelectionRange(99, 99); }); }, 350); };
+      $('#os').onchange = (e) => { orderFilter.status = e.target.value; show('orders'); };
+      $('#csv').onclick = async () => {
+        const list = await api('/api/owner/orders?' + new URLSearchParams(orderFilter));
+        const rows = [['Order', 'Date', 'Customer', 'Phone', 'City', 'Pincode', 'Items', 'Payment', 'Payment status', 'Status', 'Courier', 'AWB', 'Total']]
+          .concat(list.map((o) => [o.order_no, o.created_at, o.address.name, o.address.phone, o.address.city, o.address.pincode, o.items.map((i) => `${i.name} ${i.size} x${i.qty}`).join('; '), o.payment_method, o.payment_status, o.status, o.courier || '', o.tracking_no || '', o.total]));
+        const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+      };
+    }
+    if (v === 'products') $('#addP').onclick = () => productForm();
+    if (v === 'coupons') $('#cf').onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api('/api/owner/coupons', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); toast('Coupon saved'); show('coupons'); } catch (err) { toast(err.message, true); }
+    };
+    if (v === 'settings') $('#sf').onsubmit = async (e) => {
+      e.preventDefault();
+      const d = Object.fromEntries(new FormData(e.target)); d.cod_enabled = e.target.cod_enabled.checked ? '1' : '0';
+      try { await api('/api/owner/settings', { method: 'PUT', body: d }); toast('Settings saved'); } catch (err) { toast(err.message, true); }
+    };
+  }
+
+  $('#view').addEventListener('click', async (e) => {
+    const row = e.target.closest('[data-o]'); if (row) return openOrder(row.dataset.o);
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.edit) productForm(window._products.find((p) => p.id == b.dataset.edit));
+    if (b.dataset.ctog) { const c = JSON.parse(b.dataset.ctog); c.active = !c.active; await api('/api/owner/coupons', { method: 'POST', body: c }); show('coupons'); }
+    if (b.dataset.cdel && confirm('Delete coupon ' + b.dataset.cdel + '?')) { await api('/api/owner/coupons/' + encodeURIComponent(b.dataset.cdel), { method: 'DELETE' }); show('coupons'); }
+  });
+  $('#view').addEventListener('keydown', async (e) => {
+    const inp = e.target.closest('[data-stock]');
+    if (!inp || e.key !== 'Enter') return;
+    const p = window._products.find((x) => x.id == inp.dataset.stock);
+    try { await api('/api/owner/products/' + p.id, { method: 'PUT', body: { ...p, stock: inp.value } }); p.stock = Number(inp.value); toast(`Stock updated: ${p.size_label} → ${inp.value}`); } catch (err) { toast(err.message, true); }
+  });
+  $('#nav').onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); };
+  window.addEventListener('hashchange', () => location.hash.slice(1) !== current && show(location.hash.slice(1)));
+  show(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

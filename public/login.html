@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Login — Bajrang Dairy</title>
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main class="wrap"><div class="auth-box card">
+  <h2 class="center" id="ttl">Welcome back</h2>
+  <p class="center muted small" style="margin-top:-6px">Login to order, track deliveries and manage your account.</p>
+  <div class="tabs"><button class="on" data-t="login">Login</button><button data-t="register">Create account</button></div>
+  <div id="msg"></div>
+  <form id="login">
+    <div class="field"><label for="le">Email</label><input id="le" type="email" required autocomplete="email"></div>
+    <div class="field"><label for="lp">Password</label><input id="lp" type="password" required autocomplete="current-password"></div>
+    <button class="btn block">Login</button>
+    <p class="center small" style="margin:14px 0 0"><a href="#" id="forgotLink">Forgot password?</a></p>
+  </form>
+  <form id="forgot" class="hidden">
+    <p class="small muted" style="margin-top:0">Enter the email you signed up with. We’ll send you a link to choose a new password.</p>
+    <div class="field"><label for="fe">Email</label><input id="fe" type="email" required autocomplete="email"></div>
+    <button class="btn block">Send reset link</button>
+    <p class="center small" style="margin:14px 0 0"><a href="#" id="backLogin">← Back to login</a></p>
+  </form>
+  <form id="register" class="hidden">
+    <div class="field"><label for="rn">Full name</label><input id="rn" required autocomplete="name"></div>
+    <div class="field"><label for="re">Email</label><input id="re" type="email" required autocomplete="email"></div>
+    <div class="field"><label for="rph">Mobile number</label><input id="rph" inputmode="numeric" maxlength="10" placeholder="10-digit mobile" autocomplete="tel"></div>
+    <div class="field"><label for="rp">Password</label><input id="rp" type="password" minlength="6" required autocomplete="new-password"></div>
+    <p class="small muted" style="margin:-4px 0 14px">By creating an account you agree to our <a href="/terms" target="_blank">Terms</a> and <a href="/privacy-policy" target="_blank">Privacy Policy</a>.</p>
+    <button class="btn block">Create account</button>
+  </form>
+</div></main>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  await mountLayout();
+  const next = new URLSearchParams(location.search).get('next');
+  const go = (user) => { location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : Auth.home(user); };
+  // already logged in? check the saved login is still valid before redirecting
+  if (Auth.token) {
+    const r = await fetch('/api/auth/me', { headers: { Authorization: 'Bearer ' + Auth.token } }).catch(() => null);
+    if (r && r.ok) return go(await r.json());
+    Auth.clear();
+  }
+  const show = (t) => {
+    $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+    $('#login').classList.toggle('hidden', t !== 'login'); $('#register').classList.toggle('hidden', t !== 'register'); $('#forgot').classList.toggle('hidden', t !== 'forgot');
+    $('.tabs').classList.toggle('hidden', t === 'forgot');
+    $('#ttl').textContent = t === 'login' ? 'Welcome back' : t === 'forgot' ? 'Reset your password' : 'Join the Amrit family'; $('#msg').innerHTML = '';
+  };
+  $('.tabs').onclick = (e) => e.target.dataset.t && show(e.target.dataset.t);
+  const submit = (form, url, body) => async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('button'); btn.disabled = true;
+    try { const r = await api(url, { method: 'POST', body: body() }); Auth.set(r.token, r.user); go(r.user); }
+    catch (err) { $('#msg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
+  };
+  $('#forgotLink').onclick = (e) => { e.preventDefault(); $('#fe').value = $('#le').value; show('forgot'); };
+  $('#backLogin').onclick = (e) => { e.preventDefault(); show('login'); };
+  $('#forgot').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('#forgot button'); btn.disabled = true;
+    try { const r = await api('/api/auth/forgot', { method: 'POST', body: { email: $('#fe').value } }); $('#msg').innerHTML = `<div class="msg ok">${esc(r.message)}</div>`; }
+    catch (err) { $('#msg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+    btn.disabled = false;
+  };
+  if (location.hash === '#forgot') show('forgot');
+  $('#login').onsubmit = submit($('#login'), '/api/auth/login', () => ({ email: $('#le').value, password: $('#lp').value }));
+  $('#register').onsubmit = submit($('#register'), '/api/auth/register', () => ({ name: $('#rn').value, email: $('#re').value, phone: $('#rph').value, password: $('#rp').value }));
+})();
+</script>
+</body>
+</html>

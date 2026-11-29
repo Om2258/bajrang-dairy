@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amrit Ghee — Bajrang Dairy</title>
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main class="wrap"><div id="pdp" class="pdp"><div class="empty">Loading…</div></div></main>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  await mountLayout();
+  const slug = new URLSearchParams(location.search).get('slug');
+  let p;
+  try { p = await api('/api/products/' + encodeURIComponent(slug)); }
+  catch (e) { $('#pdp').innerHTML = `<div class="empty">${esc(e.message)} · <a href="/#shop">Back to shop</a></div>`; return; }
+  document.title = `${p.name} (${p.size_label}) — Bajrang Dairy`;
+  let qty = 1;
+  const s = window.STORE;
+  $('#pdp').innerHTML = `
+    <div class="gallery">${p.badge ? `<span class="badge" style="position:static;align-self:start;justify-self:start">${esc(p.badge)}</span>` : ''}<img src="${esc(p.image)}" alt="${esc(p.name)}"></div>
+    <div>
+      <a href="/#shop" class="small">← Back to shop</a>
+      <p class="size" style="color:var(--gold-d);font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 4px">${esc(p.category || '')}</p>
+      <h1 style="font-size:2rem">${esc(p.name)}</h1>
+      <p class="muted">${esc(p.tagline || '')}</p>
+      <div class="price" style="margin:12px 0"><b style="font-size:1.8rem">${money(p.price)}</b>${p.mrp > p.price ? `<s>${money(p.mrp)}</s><span class="off">Save ${money(p.mrp - p.price)}</span>` : ''}</div>
+      <p class="small muted" style="margin-top:-6px">Inclusive of all taxes</p>
+      ${p.variants.length > 1 ? `<label>Choose size</label><div class="variants">${p.variants.map((v) => `<a class="variant ${v.id === p.id ? 'on' : ''}" href="/product?slug=${encodeURIComponent(v.slug)}"><b>${esc(v.size_label)}</b><small>${money(v.price)}</small></a>`).join('')}</div>` : ''}
+      <div class="row" style="margin:18px 0">
+        ${p.stock > 0 ? `<div class="qty"><button id="qm">−</button><span id="qv">1</span><button id="qp">+</button></div>
+        <button class="btn gold" id="add" style="flex:1">Add to cart</button><button class="btn" id="buy">Buy now</button>` : '<span class="oos">Out of stock — back soon</span>'}
+      </div>
+      ${p.stock > 0 && p.stock < 15 ? `<p class="small" style="color:var(--red)">Hurry, only ${p.stock} left!</p>` : ''}
+      <div class="card" style="padding:14px 16px;margin:16px 0">
+        <label for="pin">Check delivery</label>
+        <div class="row"><input id="pin" inputmode="numeric" maxlength="6" placeholder="Enter pincode" style="flex:1"><button class="btn ghost sm" id="chk">Check</button></div>
+        <div id="pinmsg" class="small" style="margin-top:8px"></div>
+      </div>
+      <ul class="perks"><li>Free delivery on orders above ${money(s.free_delivery_above)}</li><li>${s.cod_enabled ? 'Cash on delivery available' : 'Secure online payment'}</li><li>Made in small batches, packed fresh</li><li>No preservatives, no added colour</li></ul>
+      <h3 style="font-family:var(--sans);font-size:1rem;color:var(--ink)">About this ghee</h3>
+      <p class="muted">${esc(p.description || '')}</p>
+    </div>`;
+  if (p.stock > 0) {
+    $('#qm').onclick = () => { qty = Math.max(1, qty - 1); $('#qv').textContent = qty; };
+    $('#qp').onclick = () => { qty = Math.min(p.stock, qty + 1); $('#qv').textContent = qty; };
+    $('#add').onclick = () => Cart.add(p, qty);
+    $('#buy').onclick = () => { Cart.add(p, qty); location.href = '/checkout'; };
+  }
+  $('#chk').onclick = async () => {
+    const r = await api('/api/delivery/check/' + encodeURIComponent($('#pin').value.trim())).catch((e) => ({ ok: false, message: e.message }));
+    $('#pinmsg').innerHTML = `<span style="color:${r.ok ? 'var(--ok)' : 'var(--err)'}">${r.ok ? '✓' : '✗'} ${esc(r.message)}</span>`;
+  };
+})();
+</script>
+</body>
+</html>

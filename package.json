@@ -1,0 +1,20 @@
+{
+  "name": "bajrang-dairy",
+  "version": "1.0.0",
+  "description": "Bajrang Dairy — Amrit ghee online store",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^4.22.3",
+    "nodemailer": "^10.6.1"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

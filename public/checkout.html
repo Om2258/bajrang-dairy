@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout — Bajrang Dairy</title>
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<main class="wrap">
+  <div class="checkout" id="co">
+    <div>
+      <h1 style="font-size:1.8rem">Checkout</h1>
+      <div class="card" style="margin-bottom:20px">
+        <h3 style="font-family:var(--sans);font-size:1.05rem">1. Delivery address</h3>
+        <div id="addrList"></div>
+        <button class="btn ghost sm" id="newAddrBtn" type="button">+ Add new address</button>
+        <form id="addrForm" class="hidden" style="margin-top:16px">
+          <div class="grid2">
+            <div class="field"><label>Full name</label><input name="name" required></div>
+            <div class="field"><label>Mobile number</label><input name="phone" inputmode="numeric" maxlength="10" required></div>
+          </div>
+          <div class="field"><label>House / flat, street</label><input name="line1" required></div>
+          <div class="field"><label>Area, landmark (optional)</label><input name="line2"></div>
+          <div class="grid3">
+            <div class="field"><label>Pincode</label><input name="pincode" inputmode="numeric" maxlength="6" required></div>
+            <div class="field"><label>City</label><input name="city" required></div>
+            <div class="field"><label>State</label><input name="state" required></div>
+          </div>
+          <div class="row"><button class="btn sm">Save address</button><button class="btn ghost sm" type="button" id="cancelAddr">Cancel</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <h3 style="font-family:var(--sans);font-size:1.05rem">2. Payment</h3>
+        <div id="payList"></div>
+      </div>
+    </div>
+    <aside class="card" style="position:sticky;top:100px">
+      <h3 style="font-family:var(--sans);font-size:1.05rem">Order summary</h3>
+      <div id="lines"></div>
+      <div class="row" style="margin:14px 0"><input id="coupon" placeholder="Coupon code" style="flex:1;text-transform:uppercase"><button class="btn ghost sm" id="applyCoupon">Apply</button></div>
+      <div id="couponMsg" class="small"></div>
+      <div id="totals"></div>
+      <div id="err"></div>
+      <button class="btn gold block" id="place" style="margin-top:14px">Place order</button>
+      <p class="small muted center" style="margin-top:10px">By placing this order you agree to our <a href="/terms" target="_blank">Terms</a>, <a href="/refund-policy" target="_blank">Refund</a> and <a href="/shipping-policy" target="_blank">Shipping</a> policies.</p>
+      <p class="small muted center" style="margin-top:4px">🔒 Payments are encrypted and processed securely.</p>
+    </aside>
+  </div>
+</main>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  await mountLayout();
+  const me = await Auth.require();
+  if (!me) return;
+  if (!Cart.items.length) { $('#co').innerHTML = '<div class="empty" style="grid-column:1/-1"><h2>Your cart is empty</h2><a class="btn gold" href="/#shop">Shop ghee</a></div>'; return; }
+  const s = window.STORE;
+  let addresses = [], addrId = null, method = null, coupon = '', quote = null;
+
+  // payment options
+  const opts = [];
+  if (s.razorpay_enabled) opts.push(['razorpay', 'Pay online', 'UPI, cards, net banking & wallets via Razorpay']);
+  if (s.demo_payments) opts.push(['demo', 'Test payment (demo mode)', 'Razorpay keys are not set yet — this simulates a successful online payment.']);
+  if (s.cod_enabled) opts.push(['cod', 'Cash on delivery', s.cod_fee ? `₹${s.cod_fee} COD handling fee applies` : 'Pay when your order arrives']);
+  method = opts[0]?.[0];
+  $('#payList').innerHTML = opts.map(([v, t, d], i) => `<label class="pay-opt"><input type="radio" name="pay" value="${v}" ${i === 0 ? 'checked' : ''}><div><b>${t}</b><div class="small muted">${d}</div></div></label>`).join('') || '<div class="msg err">No payment methods are available right now.</div>';
+  $('#payList').onchange = (e) => { method = e.target.value; reprice(); };
+
+  async function loadAddresses() {
+    addresses = await api('/api/my/addresses');
+    if (!addrId || !addresses.some((a) => a.id === addrId)) addrId = addresses[0]?.id;
+    $('#addrList').innerHTML = addresses.map((a) => `<label class="addr-opt"><input type="radio" name="addr" value="${a.id}" ${a.id === addrId ? 'checked' : ''}><div class="small">${addressHTML(a)}</div></label>`).join('');
+    if (!addresses.length) { $('#addrForm').classList.remove('hidden'); $('#addrForm').name.value = me.name; $('#addrForm').phone.value = me.phone || ''; }
+  }
+  $('#addrList').onchange = (e) => { addrId = Number(e.target.value); };
+  $('#newAddrBtn').onclick = () => $('#addrForm').classList.remove('hidden');
+  $('#cancelAddr').onclick = () => $('#addrForm').classList.add('hidden');
+  $('#addrForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    try {
+      const chk = await api('/api/delivery/check/' + data.pincode);
+      if (!chk.ok) throw new Error(chk.message);
+      const a = await api('/api/my/addresses', { method: 'POST', body: data });
+      addrId = a.id; e.target.reset(); e.target.classList.add('hidden'); await loadAddresses(); toast('Address saved');
+    } catch (err) { toast(err.message, true); }
+  };
+
+  async function reprice() {
+    const items = Cart.items.map((i) => ({ id: i.id, qty: i.qty }));
+    $('#lines').innerHTML = Cart.items.map((i) => `<div class="line-item" style="grid-template-columns:52px 1fr auto"><img src="${esc(i.image)}" alt="" style="width:52px;height:52px"><div class="small"><b>${esc(i.name)}</b><br><span class="muted">${esc(i.size)} × ${i.qty}</span></div><b>${money(i.price * i.qty)}</b></div>`).join('');
+    try {
+      quote = await api('/api/coupons/validate', { method: 'POST', body: { items, code: coupon, payment_method: method } });
+      $('#err').innerHTML = '';
+    } catch (e) {
+      if (coupon) { coupon = ''; $('#couponMsg').innerHTML = `<span style="color:var(--err)">${esc(e.message)}</span>`; return reprice(); }
+      $('#err').innerHTML = `<div class="msg err" style="margin-top:10px">${esc(e.message)}</div>`; quote = null;
+    }
+    if (!quote) return;
+    $('#totals').innerHTML = `
+      <div class="sum-row"><span>Subtotal</span><span>${money(quote.subtotal)}</span></div>
+      ${quote.discount ? `<div class="sum-row"><span>Discount (${esc(quote.coupon)})</span><span style="color:var(--ok)">−${money(quote.discount)}</span></div>` : ''}
+      <div class="sum-row"><span>Delivery${method === 'cod' && s.cod_fee ? ' + COD fee' : ''}</span><span>${quote.delivery_fee ? money(quote.delivery_fee) : 'Free'}</span></div>
+      <div class="sum-row total"><span>Total</span><span>${money(quote.total)}</span></div>`;
+    $('#place').textContent = method === 'cod' ? `Place order · ${money(quote.total)}` : `Pay ${money(quote.total)}`;
+  }
+  $('#applyCoupon').onclick = async () => {
+    coupon = $('#coupon').value.trim().toUpperCase(); $('#couponMsg').innerHTML = '';
+    await reprice();
+    if (coupon && quote?.coupon) $('#couponMsg').innerHTML = `<span style="color:var(--ok)">✓ ${esc(coupon)} applied — you save ${money(quote.discount)}</span>`;
+  };
+
+  const done = (o) => { Cart.clear(); location.href = '/account?placed=' + o.id + '#orders'; };
+
+  $('#place').onclick = async () => {
+    const btn = $('#place');
+    if (!addrId) return toast('Please add a delivery address', true);
+    if (!method) return toast('Please choose a payment method', true);
+    const address = addresses.find((a) => a.id === addrId);
+    btn.disabled = true; btn.textContent = 'Placing order…';
+    try {
+      const r = await api('/api/orders', { method: 'POST', body: { items: Cart.items.map((i) => ({ id: i.id, qty: i.qty })), coupon, payment_method: method, address } });
+      if (method === 'cod') return done(r.order);
+      if (method === 'demo') { await api(`/api/orders/${r.order.id}/demo-pay`, { method: 'POST' }); return done(r.order); }
+      try { await payWithRazorpay(r.razorpay, r.order, { name: address.name, email: me.email, contact: address.phone }); done(r.order); }
+      catch (e) { Cart.clear(); location.href = '/account?unpaid=' + r.order.id + '#orders'; }
+    } catch (e) { toast(e.message, true); btn.disabled = false; reprice(); }
+  };
+
+  await loadAddresses();
+  await reprice();
+})();
+</script>
+</body>
+</html>

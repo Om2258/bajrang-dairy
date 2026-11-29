@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 360">
+<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#b8b8b8"/><stop offset=".25" stop-color="#f4f4f4"/><stop offset=".6" stop-color="#d6d6d6"/><stop offset="1" stop-color="#9a9a9a"/></linearGradient></defs>
+<ellipse cx="150" cy="342" rx="115" ry="9" fill="#000" opacity=".12"/>
+<rect x="50" y="40" width="200" height="298" rx="8" fill="url(#t)"/>
+<rect x="110" y="18" width="80" height="26" rx="6" fill="#D4AF37"/>
+<rect x="50" y="88" width="200" height="200" fill="#0F2C59"/>
+<rect x="62" y="100" width="176" height="176" rx="6" fill="#FBF6EA" stroke="#D4AF37" stroke-width="3"/>
+<text x="150" y="130" text-anchor="middle" font-family="Georgia,serif" font-size="12" fill="#0F2C59" letter-spacing="1.5">BAJRANG DAIRY</text>
+<text x="150" y="180" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="42" fill="#0F2C59" letter-spacing="2">AMRIT</text>
+<text x="150" y="208" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="13" fill="#C05621" letter-spacing="1">SHUDDH DESI GHEE</text>
+<text x="150" y="248" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="22" fill="#8a6d2b">5 LITRE</text>
+</svg>

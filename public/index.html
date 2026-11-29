@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bajrang Dairy — Amrit Shuddh Desi Ghee</title>
+<meta name="description" content="Buy Amrit Shuddh Desi Ghee online from Bajrang Dairy. Bilona churned, danedar ghee delivered to your doorstep.">
+<link rel="icon" href="/img/logo.svg"><link rel="stylesheet" href="/css/style.css">
+<style>
+  /* design tokens from the Stitch export */
+  .home {
+    --primary: #00173b; --primary-c: #0f2c59; --secondary: #7b5800; --sec-c: #fdc348; --sec-fixed: #ffdea5; --on-sec-c: #705100; --on-sec-fixed: #261900;
+    --s-lowest: #fff; --s-low: #f7f3eb; --s: #f1ede6; --s-high: #ece8e0; --on-s: #1c1c17; --on-s-var: #44474f;
+    --tert: #001e03; --tert-c: #003608; --tert-fixed: #a3f69c; --prim-fixed: #d8e2ff; --error: #ba1a1a;
+    --g: 16px;
+    max-width: 1180px; margin: 0 auto; color: var(--on-s);
+  }
+  .home .ms { font-family: 'Material Symbols Outlined' !important; font-weight: normal !important; font-style: normal; line-height: 1; letter-spacing: normal !important; text-transform: none !important; display: inline-block; white-space: nowrap; -webkit-font-smoothing: antialiased; }
+  .home .fill { font-variation-settings: 'FILL' 1; }
+  .home h1, .home h2, .home h3, .home h4 { font-family: var(--serif); color: var(--primary); margin: 0; }
+  .lbl { font: 700 11px/14px var(--sans); letter-spacing: .08em; }
+  .kicker { font: 700 10px/14px var(--sans); text-transform: uppercase; letter-spacing: .1em; color: var(--secondary); display: block; }
+  .h-sm { font: 600 22px/30px var(--serif); }
+  .px { padding-left: var(--g); padding-right: var(--g); }
+  .shadow-sm { box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+
+  /* hero */
+  .hero2 { position: relative; padding-top: 16px; padding-bottom: 24px; overflow: hidden; }
+  .hero-card2 { position: relative; background: linear-gradient(180deg, var(--s-lowest), var(--s-low)); border-radius: 8px; padding: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,.08), 0 2px 4px -2px rgba(0,0,0,.05); }
+  .hero-card2::before { content: ''; position: absolute; top: -40px; right: -40px; width: 176px; height: 176px; border-radius: 50%; background: rgba(255,222,165,.2); filter: blur(40px); pointer-events: none; }
+  .hero-top2 { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; position: relative; }
+  .hop { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 12px; background: rgba(255,222,165,.3); color: var(--secondary); font: 700 10px var(--sans); text-transform: uppercase; letter-spacing: .1em; }
+  .hop .ms { font-size: 14px; }
+  .rate { display: flex; align-items: center; gap: 4px; }
+  .rate .ms { font-size: 16px; color: var(--sec-c); }
+  .rate b { font: 700 11px var(--sans); } .rate small { font: 500 10px var(--sans); color: var(--on-s-var); }
+  .hero-img { position: relative; border-radius: 8px; overflow: hidden; margin-bottom: 16px; background: var(--s-high); }
+  .hero-img img { width: 100%; height: 224px; object-fit: cover; }
+  .hero-img .bar { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-radius: 4px; background: rgba(0,23,59,.9); backdrop-filter: blur(12px); color: #fff; }
+  .hero-img .bar span { font: 700 10px var(--sans); text-transform: uppercase; letter-spacing: .06em; display: inline-flex; align-items: center; gap: 8px; color: var(--cream); }
+  .hero-img .bar .ms { font-size: 18px; color: var(--sec-fixed); }
+  .hero-img .bar b { font: 700 10px var(--sans); color: var(--sec-fixed); }
+  .hero-text { text-align: center; padding: 0 4px; margin-bottom: 12px; }
+  .hero-text .kicker { font-size: 11px; letter-spacing: .2em; margin-bottom: 4px; }
+  .hero-text h1 { font: 700 28px/36px var(--serif); letter-spacing: -.01em; margin-bottom: 4px; }
+  .hero-text p { font: 400 13px/20px var(--sans); color: var(--on-s-var); max-width: 320px; margin: 0 auto; }
+  .hl4 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-bottom: 16px; }
+  .hl4 div { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 4px; background: var(--s-lowest); box-shadow: 0 1px 2px rgba(0,0,0,.05); font: 600 10px var(--sans); color: var(--on-s); }
+  .hl4 .ms { font-size: 18px; color: var(--secondary); }
+  .order-btn { width: 100%; height: 48px; border-radius: 4px; border: 0; cursor: pointer; background: var(--primary); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font: 700 14px/20px var(--sans); letter-spacing: .02em; box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); transition: background .15s, transform .1s; }
+  .order-btn:hover { background: var(--primary-c); } .order-btn:active { transform: scale(.99); }
+  .order-btn > span { display: inline-flex; align-items: center; gap: 8px; } .order-btn .ms { font-size: 20px; color: var(--sec-fixed); }
+  .order-btn b { font: 600 16px var(--serif); color: var(--sec-fixed); letter-spacing: .05em; }
+  .order-btn.added { background: var(--tert-c); }
+  .churn { text-align: center; font: 700 10px var(--sans); color: var(--on-s-var); display: flex; align-items: center; justify-content: center; gap: 4px; margin: 8px 0 0; letter-spacing: .02em; }
+  .churn .ms { font-size: 13px; color: var(--tert-c); }
+
+  /* trust rail */
+  .rail { display: flex; gap: 10px; overflow-x: auto; padding: 8px var(--g) 8px; scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .medal { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 4px; background: var(--s-lowest); box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .medal i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,222,165,.3); color: var(--secondary); font-style: normal; }
+  .medal i .ms { font-size: 16px; }
+  .medal i.g { background: rgba(163,246,156,.4); color: var(--tert); } .medal i.b { background: rgba(216,226,255,.4); color: var(--primary); }
+  .medal b { display: block; font: 700 10px var(--sans); text-transform: uppercase; letter-spacing: .04em; }
+  .medal small { display: block; font: 500 9px var(--sans); color: var(--on-s-var); }
+
+  /* voucher */
+  .voucher-wrap { padding-top: 12px; padding-bottom: 12px; }
+  .voucher { position: relative; overflow: hidden; background: var(--sec-c); color: var(--on-sec-fixed); border-radius: 8px; padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .voucher .k { font: 700 10px var(--sans); text-transform: uppercase; color: var(--on-sec-c); letter-spacing: .06em; }
+  .voucher h3 { font: 700 22px/30px var(--serif); color: var(--on-sec-fixed); }
+  .voucher p { font: 400 12px var(--sans); color: var(--on-sec-c); margin: 0; }
+  .voucher .r { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+  .copy-btn { padding: 6px 12px; border: 0; border-radius: 2px; background: var(--primary); color: #fff; font: 700 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.1); transition: transform .1s, background .2s; }
+  .copy-btn:active { transform: scale(.95); } .copy-btn .ms { font-size: 14px; } .copy-btn.ok { background: var(--tert-c); }
+  .voucher .r small { font: 500 9px var(--sans); color: var(--on-sec-c); }
+
+  /* products */
+  .shop2 { padding-top: 12px; padding-bottom: 20px; scroll-margin-top: 72px; }
+  .shead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; }
+  .viewall { display: inline-flex; align-items: center; gap: 2px; font: 600 13px var(--sans); color: var(--secondary); background: none; border: 0; cursor: pointer; padding: 0; }
+  .viewall .ms { font-size: 16px; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .tools input { flex: 1; min-width: 160px; padding: 9px 12px; font-size: 13px; border-radius: 4px; border: 1px solid var(--line); }
+  .tools .chip { padding: 6px 12px; font-size: 12px; border-radius: 12px; }
+  .tools .chip.on { background: var(--primary); border-color: var(--primary); }
+  .pgrid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+  .pcard2 { position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; background: var(--s-lowest); border-radius: 8px; padding: 10px; box-shadow: 0 1px 2px rgba(0,0,0,.05); transition: box-shadow .2s; }
+  .pcard2:hover { box-shadow: var(--shadow); }
+  .pcard2 .tag { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 2px 8px; border-radius: 12px; font: 700 9px var(--sans); text-transform: uppercase; letter-spacing: .04em; background: var(--secondary); color: #fff; }
+  .pcard2 .tag.best { background: var(--sec-c); color: var(--on-sec-fixed); }
+  .pcard2 .pic { position: relative; display: block; aspect-ratio: 1/1; border-radius: 4px; background: var(--s-low); overflow: hidden; margin-bottom: 8px; }
+  .pcard2 .pic img { width: 100%; height: 100%; object-fit: cover; }
+  .pcard2 .pic img[src$=".svg"] { object-fit: contain; padding: 12px; }
+  .pcard2 .pic .chip2 { position: absolute; bottom: 4px; right: 4px; padding: 2px 6px; border-radius: 2px; background: rgba(253,249,241,.9); font: 600 9px var(--sans); color: var(--on-s); }
+  .pcard2 h3 { font: 700 14px/1.35 var(--serif); letter-spacing: .02em; color: var(--primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pcard2 .meta { font: 500 10px var(--sans); color: var(--on-s-var); margin: 2px 0 4px; display: block; }
+  .pcard2 .pr { display: flex; align-items: baseline; gap: 6px; margin: auto 0 8px; }
+  .pcard2 .pr b { font: 700 16px var(--serif); color: var(--primary); } .pcard2 .pr s { font: 400 11px var(--sans); color: var(--on-s-var); }
+  .pcard2 .add { width: 100%; padding: 6px; border: 0; border-radius: 2px; background: var(--primary); color: #fff; font: 600 12px var(--sans); display: flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; transition: background .2s; }
+  .pcard2 .add .ms { font-size: 14px; } .pcard2 .add:hover { background: var(--primary-c); }
+  .pcard2 .add.added { background: var(--tert-c); } .pcard2 .add:disabled { background: #d6d3d1; color: #57534e; cursor: not-allowed; }
+  .spin { animation: spin .8s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* danedar difference */
+  .dd { padding-top: 16px; padding-bottom: 16px; background: var(--s-low); }
+  .dd .t { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .dd .t .ms { font-size: 22px; color: var(--secondary); }
+  .dd > p { font: 400 13px/20px var(--sans); color: var(--on-s-var); margin: 0 0 16px; }
+  .dd-box { background: var(--s-lowest); padding: 14px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .seg { display: flex; border-radius: 4px; background: var(--s); padding: 4px; margin-bottom: 12px; }
+  .seg button { flex: 1; padding: 6px 2px; border: 0; background: none; border-radius: 2px; font: 600 11px var(--sans); color: var(--on-s); cursor: pointer; transition: all .2s; }
+  .seg button.on { background: var(--primary); color: #fff; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .dd-c { display: flex; align-items: center; gap: 12px; }
+  .dd-c i { width: 48px; height: 48px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,222,165,.4); color: var(--secondary); font-style: normal; } .dd-c i .ms { font-size: 24px; }
+  .dd-c h4 { font: 700 14px var(--serif); letter-spacing: .02em; }
+  .dd-c p { font: 400 12px/18px var(--sans); color: var(--on-s-var); margin: 2px 0 0; }
+
+  /* matrix */
+  .mx { padding-top: 20px; padding-bottom: 20px; }
+  .mx .head { text-align: center; margin-bottom: 16px; } .mx .head p { font: 400 13px var(--sans); color: var(--on-s-var); margin: 2px 0 0; }
+  .mx-list { display: flex; flex-direction: column; gap: 10px; }
+  .mx-row { background: var(--s-lowest); border-radius: 8px; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); display: flex; flex-direction: column; gap: 8px; }
+  .mx-row > span { font: 700 10px var(--sans); text-transform: uppercase; color: var(--on-s-var); letter-spacing: .06em; }
+  .mx-row .two { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  .mx-row .two div { padding: 8px; border-radius: 2px; }
+  .mx-row .c { background: rgba(236,232,224,.6); } .mx-row .a { background: rgba(255,222,165,.3); }
+  .mx-row .two b { display: block; font: 700 10px var(--sans); margin-bottom: 2px; } .mx-row .c b { color: var(--error); } .mx-row .a b { color: var(--secondary); }
+  .mx-row .two p { margin: 0; font: 400 11px/16px var(--sans); } .mx-row .c p { color: var(--on-s-var); } .mx-row .a p { color: var(--on-s); }
+
+  /* process */
+  .proc { padding-top: 8px; padding-bottom: 16px; scroll-margin-top: 72px; }
+  .steps2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+  .st2 { background: var(--s-lowest); border-radius: 8px; padding: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .st2 .n { width: 26px; height: 26px; border-radius: 50%; background: var(--primary); color: var(--sec-fixed); display: grid; place-items: center; font: 700 12px var(--serif); margin-bottom: 6px; }
+  .st2 h4 { font: 700 14px var(--serif); } .st2 p { font: 400 11px/16px var(--sans); color: var(--on-s-var); margin: 2px 0 0; }
+
+  /* pincode */
+  .pinc { padding-top: 8px; padding-bottom: 8px; }
+  .pin-box { background: var(--s-high); border-radius: 8px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .pin-box .t { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .pin-box .t .ms { font-size: 20px; color: var(--secondary); }
+  .pin-box h3 { font: 700 14px var(--serif); letter-spacing: .02em; }
+  .pin-box > p { font: 400 12px/18px var(--sans); color: var(--on-s-var); margin: 0 0 12px; }
+  .pin-box form { display: flex; gap: 8px; }
+  .pin-box input { flex: 1; padding: 8px 12px; border: 0; border-radius: 2px; background: var(--s-lowest); font: 400 13px var(--sans); }
+  .pin-box input:focus { box-shadow: 0 0 0 1px var(--secondary); }
+  .pin-box button { padding: 8px 16px; border: 0; border-radius: 2px; background: var(--secondary); color: #fff; font: 700 12px var(--sans); cursor: pointer; }
+  .pin-box button:active { transform: scale(.95); }
+  .pin-msg { font: 600 11px var(--sans); margin-top: 8px; display: flex; align-items: center; gap: 4px; } .pin-msg .ms { font-size: 14px; }
+  .pin-msg.ok { color: var(--tert-c); } .pin-msg.no { color: var(--error); }
+
+  /* stories */
+  .stories { padding-top: 20px; padding-bottom: 24px; }
+  .stars { display: flex; color: var(--sec-c); } .stars .ms { font-size: 18px; }
+  .carousel { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .carousel::-webkit-scrollbar { display: none; }
+  .story { flex: none; width: 288px; scroll-snap-align: start; background: var(--s-lowest); border-radius: 8px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.05); display: flex; flex-direction: column; justify-content: space-between; }
+  .story p { font: italic 600 13px/1.5 var(--serif); color: var(--on-s); margin: 0 0 12px; letter-spacing: .02em; }
+  .story .who { display: flex; align-items: center; gap: 8px; padding-top: 8px; }
+  .story .ini { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,222,165,.4); color: var(--secondary); display: grid; place-items: center; font: 700 12px var(--sans); }
+  .story .who b { display: block; font: 700 12px var(--sans); color: var(--primary); }
+  .story .who small { display: flex; align-items: center; gap: 2px; font: 600 9px var(--sans); color: var(--tert); } .story .who small .ms { font-size: 10px; }
+
+  /* faq + oath */
+  .faq2 { padding-bottom: 16px; scroll-margin-top: 72px; }
+  .faq2 details { background: var(--s-lowest); border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.05); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px; }
+  .faq2 summary { font: 600 14px var(--sans); color: var(--primary); cursor: pointer; }
+  .faq2 details p { font: 400 13px/20px var(--sans); color: var(--on-s-var); margin: 8px 0 0; }
+  .oath { padding-bottom: 24px; text-align: center; }
+  .oath-box { background: linear-gradient(180deg, var(--s-lowest), var(--s)); padding: 16px; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.05); display: flex; flex-direction: column; align-items: center; }
+  .oath-box i { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,222,165,.3); color: var(--secondary); display: grid; place-items: center; margin-bottom: 8px; font-style: normal; } .oath-box i .ms { font-size: 28px; }
+  .oath-box h3 { font: 700 16px var(--serif); letter-spacing: .04em; margin-bottom: 4px; }
+  .oath-box p { font: 400 12px/18px var(--sans); color: var(--on-s-var); max-width: 320px; margin: 0 0 12px; }
+  .oath-box .seals { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+  .oath-box .seals span { font: 700 10px var(--sans); color: var(--secondary); text-transform: uppercase; letter-spacing: .08em; }
+  .oath-box .seals em { color: rgba(68,71,79,.4); font-style: normal; }
+
+  /* wider screens */
+  @media (min-width: 769px) {
+    .home { --g: 24px; }
+    .hero2 { padding-top: 24px; }
+    .hero-card2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 0 32px; padding: 24px; align-items: center; }
+    .hero-top2 { grid-column: 1 / -1; }
+    .hero-img { margin: 0; grid-row: span 3; } .hero-img img { height: 100%; min-height: 380px; }
+    .hero-text { text-align: left; padding: 0; } .hero-text h1 { font: 700 40px/48px var(--serif); } .hero-text p { margin: 0; max-width: 460px; font-size: 15px; line-height: 24px; }
+    .churn { justify-content: flex-start; }
+    .rail { justify-content: center; }
+    .voucher { padding: 20px 24px; } .voucher h3 { font-size: 28px; line-height: 36px; } .voucher p { font-size: 13px; }
+    .h-sm { font-size: 28px; line-height: 36px; }
+    .pgrid { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 18px; }
+    .pcard2 h3 { font-size: 16px; } .pcard2 .meta { font-size: 11px; } .pcard2 .add { padding: 9px; font-size: 13px; }
+    .dd-box { max-width: 720px; } .dd-c p { font-size: 13px; line-height: 20px; }
+    .mx-list { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; } .mx-row .two p { font-size: 12px; line-height: 18px; }
+    .steps2 { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; } .st2 { padding: 16px; } .st2 h4 { font-size: 16px; } .st2 p { font-size: 12.5px; line-height: 18px; }
+    .pin-box { max-width: 640px; margin: 0 auto; padding: 20px; } .pin-box h3 { font-size: 18px; } .pin-box > p { font-size: 13px; }
+    .carousel { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); overflow: visible; } .story { width: auto; } .story p { font-size: 15px; }
+    .faq2 { max-width: 820px; margin: 0 auto; }
+    .oath-box { padding: 28px; } .oath-box p { max-width: 520px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<main class="home">
+
+  <!-- Hero spotlight -->
+  <section class="hero2 px">
+    <div class="hero-card2">
+      <div class="hero-top2">
+        <span class="hop"><span class="ms">workspace_premium</span>House of Purity</span>
+        <span class="rate"><span class="ms fill">star</span><b>4.9</b><small>(12.4k+ Reviews)</small></span>
+      </div>
+      <div class="hero-img">
+        <img id="heroImg" alt="Bajrang Dairy Amrit Shuddh Desi Ghee tin beside a curd handi and wooden bilona churner"
+          src="/img/design/hero.jpg"
+          data-fallback="/img/label.webp">
+        <div class="bar"><span><span class="ms">grain</span>Golden Danedar Purity</span><b>100% Gir Cow A2</b></div>
+      </div>
+      <div class="hero-text">
+        <span class="kicker">Traditional Vedic Churning</span>
+        <h1>Amrit Shuddh Desi Ghee</h1>
+        <p>Crafted slowly from whole curd over slow firewood embers. Unadulterated, rich in memory-invoking aroma and granular texture.</p>
+      </div>
+      <div>
+        <div class="hl4">
+          <div><span class="ms">verified</span>100% Pure &amp; Natural</div>
+          <div><span class="ms">grain</span>Danedar Texture</div>
+          <div><span class="ms">local_fire_department</span>Slow Wood Fired</div>
+          <div><span class="ms">sentiment_satisfied</span>Rich Desi Aroma</div>
+        </div>
+        <button class="order-btn" id="heroOrderBtn" type="button"><span><span class="ms">shopping_bag</span><span id="heroBtnText">Order Fresh Churned Batch</span></span><b id="heroPrice"></b></button>
+        <p class="churn"><span class="ms">schedule</span>Current Batch Churned Yesterday • Dispatch within 6 hours</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust medallions -->
+  <section class="rail" aria-label="Why our ghee">
+    <div class="medal"><i><span class="ms">cruelty_free</span></i><div><b>Gir Cow A2 Milk</b><small>Free Grazing Herds</small></div></div>
+    <div class="medal"><i><span class="ms">sync</span></i><div><b>Bilona Method</b><small>Bidirectional Churned</small></div></div>
+    <div class="medal"><i class="g"><span class="ms">block</span></i><div><b>Zero Palm Oil</b><small>No Preservatives</small></div></div>
+    <div class="medal"><i class="b"><span class="ms">biotech</span></i><div><b>Lab Tested</b><small>FSSAI Certified Batch</small></div></div>
+  </section>
+
+  <!-- Welcome voucher -->
+  <section class="voucher-wrap px">
+    <div class="voucher">
+      <div>
+        <span class="k">Limited Shubh Welcome Offer</span>
+        <h3>Flat ₹150 OFF</h3>
+        <p>On your first doorstep delivery order above ₹999</p>
+      </div>
+      <div class="r">
+        <button class="copy-btn" id="copyBtn" type="button"><span class="ms">content_copy</span><span>AMRIT150</span></button>
+        <small id="shipNote">Free delivery India-wide</small>
+      </div>
+    </div>
+  </section>
+
+  <!-- Best sellers -->
+  <section class="shop2 px" id="shop">
+    <div class="shead">
+      <div><span class="kicker">Artisanal Cellar</span><h2 class="h-sm">Pure Desi Cow Offerings</h2></div>
+      <button class="viewall" id="viewAll" type="button"><span>View All</span><span class="ms">chevron_right</span></button>
+    </div>
+    <div class="tools hidden" id="tools">
+      <input id="search" type="search" placeholder="Search ghee, size…" aria-label="Search products">
+      <div class="row" id="filters" style="gap:6px"></div>
+    </div>
+    <div class="pgrid" id="products"><div class="empty" style="grid-column:1/-1">Loading…</div></div>
+  </section>
+
+  <!-- The Danedar Difference -->
+  <section class="dd px">
+    <div class="t"><span class="ms">flare</span><h2 class="h-sm">The Danedar Difference</h2></div>
+    <p>Notice how pure ghee crystallizes naturally without mechanical homogenization.</p>
+    <div class="dd-box">
+      <div class="seg" role="tablist">
+        <button class="on" data-dd="granules" role="tab">Danedar Crystals</button>
+        <button data-dd="aroma" role="tab">Firewood Simmer</button>
+        <button data-dd="health" role="tab">Ayurvedic A2</button>
+      </div>
+      <div class="dd-c" id="ddContent"></div>
+    </div>
+  </section>
+
+  <!-- Purity matrix -->
+  <section class="mx px">
+    <div class="head"><span class="kicker">Purity Matrix</span><h2 class="h-sm">Why Amrit Shuddh Desi Ghee?</h2><p>See what happens inside industrial factories versus our village dairy.</p></div>
+    <div class="mx-list">
+      <div class="mx-row"><span>1. Milk Sourcing &amp; Treatment</span><div class="two">
+        <div class="c"><b>Commercial Ghee</b><p>Mixed Jersey / HF cow milk with hormone boosters.</p></div>
+        <div class="a"><b>Bajrang Dairy Amrit</b><p>100% Indigenous Grass-Fed Gir cows with A2 beta-casein.</p></div></div></div>
+      <div class="mx-row"><span>2. Extraction Technique</span><div class="two">
+        <div class="c"><b>Commercial Ghee</b><p>High-speed mechanical centrifuges direct from raw cream.</p></div>
+        <div class="a"><b>Bajrang Dairy Amrit</b><p>Traditional wooden bilona churning of whole curd (Makkhan).</p></div></div></div>
+      <div class="mx-row"><span>3. Clarification Heat</span><div class="two">
+        <div class="c"><b>Commercial Ghee</b><p>Boiled at ultra-high heat with chemical clarifying agents.</p></div>
+        <div class="a"><b>Bajrang Dairy Amrit</b><p>Simmered over slow cow-dung firewood embers in heavy brass handis.</p></div></div></div>
+    </div>
+  </section>
+
+  <!-- Bilona process (bottom nav target) -->
+  <section class="proc px" id="process">
+    <div class="shead"><div><span class="kicker">Our Bilona Process</span><h2 class="h-sm">From curd to golden ghee</h2></div></div>
+    <div class="steps2">
+      <div class="st2"><div class="n">1</div><h4>Fresh Milk</h4><p>Milk from grass-fed desi cows, collected every morning.</p></div>
+      <div class="st2"><div class="n">2</div><h4>Set into Curd</h4><p>Whole milk is boiled and set overnight into curd.</p></div>
+      <div class="st2"><div class="n">3</div><h4>Bilona Churned</h4><p>Curd is churned both ways with a wooden bilona to get makkhan.</p></div>
+      <div class="st2"><div class="n">4</div><h4>Slow Simmered</h4><p>Makkhan is simmered on a low flame till golden and danedar.</p></div>
+    </div>
+  </section>
+
+  <!-- Pincode checker -->
+  <section class="pinc px">
+    <div class="pin-box">
+      <div class="t"><span class="ms">local_shipping</span><h3>Check Express Doorstep Dispatch</h3></div>
+      <p>Delivering fresh batches safely in shock-proof, insulated food packaging across 19,000+ Indian pincodes.</p>
+      <form id="pinForm"><input id="pincodeInput" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit Pincode" aria-label="Pincode"><button type="submit">Check</button></form>
+      <div class="pin-msg hidden" id="pincodeMsg"></div>
+    </div>
+  </section>
+
+  <!-- Customer stories -->
+  <section class="stories px">
+    <div class="shead">
+      <div><span class="kicker">Rasoi Smells</span><h2 class="h-sm">Voices of Purity</h2></div>
+      <div class="stars"><span class="ms fill">star</span><span class="ms fill">star</span><span class="ms fill">star</span><span class="ms fill">star</span><span class="ms fill">star</span></div>
+    </div>
+    <div class="carousel">
+      <div class="story"><p>“The moment I opened the Bajrang Amrit tin, my whole kitchen filled with the aroma my Dadi used to churn in Rajasthan. Pure nostalgic bliss!”</p>
+        <div class="who"><div class="ini">RK</div><div><b>Rajeshwari K.</b><small><span class="ms">check_circle</span> Verified Buyer • Jaipur</small></div></div></div>
+      <div class="story"><p>“Danedar consistency is 100% genuine. You can clearly see and taste the granular crystals. Best companion for morning bajra roti and dal.”</p>
+        <div class="who"><div class="ini">MS</div><div><b>Mohit Sharma</b><small><span class="ms">check_circle</span> Verified Buyer • New Delhi</small></div></div></div>
+      <div class="story"><p>“We shifted to Bajrang Dairy Amrit for our toddler. Zero digestive issues, light on stomach, and pure cow ghee aroma!”</p>
+        <div class="who"><div class="ini">AP</div><div><b>Dr. Ananya P.</b><small><span class="ms">check_circle</span> Verified Buyer • Ahmedabad</small></div></div></div>
+    </div>
+  </section>
+
+  <!-- FAQ (header link target) -->
+  <section class="faq2 px" id="faq">
+    <div class="shead"><div><span class="kicker">Questions</span><h2 class="h-sm">Frequently asked</h2></div></div>
+    <details><summary>What is the bilona method?</summary><p>Whole milk is set into curd, the curd is churned with a wooden churner (bilona) to get makkhan, and the makkhan is slowly heated to make ghee.</p></details>
+    <details><summary>How long does delivery take?</summary><p id="faqDelivery">Most orders are delivered in 3–6 working days. You can track your order live from your account once it ships.</p></details>
+    <details><summary>Do you offer cash on delivery?</summary><p>Yes, COD is available on most pincodes. You can also pay online with UPI, cards, net banking or wallets.</p></details>
+    <details><summary>How should I store the ghee?</summary><p>Keep it in a cool, dry place with the lid closed and use a dry spoon. It does not need refrigeration.</p></details>
+    <details><summary>Can I cancel my order?</summary><p>You can cancel from “My Orders” until the order is packed. Prepaid orders are refunded to the original payment method in 5–7 days.</p></details>
+  </section>
+
+  <!-- Purity oath -->
+  <section class="oath px">
+    <div class="oath-box">
+      <i><span class="ms">shield_with_heart</span></i>
+      <h3>Shuddhata Ka Sankalp</h3>
+      <p>Every batch of Bajrang Dairy Amrit Ghee is handcrafted in sacred harmony with traditional Gaushala principles. No chemicals, ever.</p>
+      <div class="seals"><span>Ayush Compliant</span><em>•</em><span>100% Vegetarian</span><em>•</em><span>Zero Adulteration</span></div>
+    </div>
+  </section>
+</main>
+
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  await mountLayout();
+  const S = window.STORE;
+  $('#shipNote').textContent = `Free delivery above ${money(S.free_delivery_above ?? 999)}`;
+  if (S.delivery_days) $('#faqDelivery').textContent = `Most orders are delivered in ${S.delivery_days} working days. You can track your order live from your account once it ships.`;
+
+  // ---- products ----
+  let products = [], cat = 'All', q = '', showAll = false;
+  try { products = await api('/api/products'); }
+  catch (e) { $('#products').innerHTML = `<div class="empty" style="grid-column:1/-1">${esc(e.message)}</div>`; return; }
+  const cats = ['All', ...new Set(products.map((p) => p.category).filter(Boolean))];
+  const hero = products.find((p) => p.slug === 'amrit-cow-ghee-1l' && p.stock > 0) || products.find((p) => p.stock > 0);
+  $('#heroPrice').textContent = hero ? 'From ' + money(hero.price) : '';
+
+  function card(p) {
+    const off = p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0;
+    const tag = p.badge || (off ? off + '% OFF' : '');
+    const href = '/product?slug=' + encodeURIComponent(p.slug);
+    return `<div class="pcard2">
+      ${tag ? `<div class="tag ${/best/i.test(tag) ? 'best' : ''}">${esc(tag)}</div>` : ''}
+      <a class="pic" href="${href}"><img src="${esc(p.image)}" alt="${esc(p.name + ' ' + p.size_label)}" loading="lazy"><span class="chip2">${esc(p.category || 'Ghee')}</span></a>
+      <div style="display:flex;flex-direction:column;flex:1">
+        <h3><a href="${href}" style="color:inherit">${esc(p.name)}</a></h3>
+        <span class="meta">${esc(p.size_label)}${p.tagline ? ' • ' + esc(p.tagline) : ''}</span>
+        <div class="pr"><b>${money(p.price)}</b>${off ? `<s>${money(p.mrp)}</s>` : ''}</div>
+        <button class="add" data-add="${p.id}" type="button" ${p.stock > 0 ? '' : 'disabled'}>${p.stock > 0 ? '<span class="ms">add_shopping_cart</span><span>Add to Cart</span>' : 'Out of stock'}</button>
+      </div></div>`;
+  }
+  function draw() {
+    $('#tools').classList.toggle('hidden', !showAll);
+    $('#viewAll').classList.toggle('hidden', showAll);
+    $('#filters').innerHTML = cats.map((c) => `<button class="chip ${c === cat ? 'on' : ''}" data-c="${esc(c)}">${esc(c)}</button>`).join('');
+    const term = q.trim().toLowerCase();
+    let list = products.filter((p) => (cat === 'All' || p.category === cat) && (!term || `${p.name} ${p.size_label} ${p.category} ${p.tagline}`.toLowerCase().includes(term)));
+    if (!showAll) list = list.slice(0, 4);
+    $('#products').innerHTML = list.map(card).join('') || '<div class="empty" style="grid-column:1/-1">No ghee matches your search.</div>';
+  }
+  window.showAllProducts = () => { showAll = true; draw(); };
+  const params = new URLSearchParams(location.search);
+  if (params.get('all') || params.get('search')) showAll = true;
+  draw();
+  if (params.get('search')) setTimeout(() => $('#search').focus(), 300);
+
+  // brief "Added!" feedback like the design, without opening the cart drawer
+  function flashAdded(btn, html) {
+    btn.classList.add('added');
+    btn.innerHTML = '<span class="ms spin">refresh</span><span>Added!</span>';
+    setTimeout(() => { btn.classList.remove('added'); btn.innerHTML = html; }, 1600);
+  }
+  $('#viewAll').onclick = () => { showAll = true; draw(); };
+  $('#filters').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { cat = b.dataset.c; draw(); } };
+  $('#search').oninput = (e) => { q = e.target.value; draw(); };
+  $('#products').onclick = (e) => {
+    const b = e.target.closest('[data-add]'); if (!b || b.classList.contains('added')) return;
+    const p = products.find((x) => x.id == b.dataset.add);
+    const html = b.innerHTML; Cart.add(p, 1, false); flashAdded(b, html);
+  };
+  $('#heroOrderBtn').onclick = () => {
+    const b = $('#heroOrderBtn');
+    if (!hero) return document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
+    if (b.classList.contains('added')) return;
+    Cart.add(hero, 1, false);
+    b.classList.add('added'); $('#heroBtnText').textContent = `Added ${hero.size_label} to cart!`;
+    setTimeout(() => { b.classList.remove('added'); $('#heroBtnText').textContent = 'Order Fresh Churned Batch'; }, 1600);
+  };
+  // bottom-nav "Shop All" while already on the home page
+  $('#navShop')?.addEventListener('click', (e) => { e.preventDefault(); showAll = true; draw(); document.getElementById('shop').scrollIntoView({ behavior: 'smooth' }); });
+
+  // ---- coupon copy ----
+  $('#copyBtn').onclick = async () => {
+    const b = $('#copyBtn'); const html = b.innerHTML;
+    try { await navigator.clipboard.writeText('AMRIT150'); } catch {}
+    b.classList.add('ok'); b.innerHTML = '<span class="ms">check</span><span>Copied!</span>';
+    toast('AMRIT150 copied — apply it at checkout');
+    setTimeout(() => { b.classList.remove('ok'); b.innerHTML = html; }, 2000);
+  };
+
+  // ---- danedar difference tabs ----
+  const DD = {
+    granules: ['grain', 'Natural Granular Grain (Danedar)', 'Gradual slow cooling overnight lets fatty acid chains align naturally into glistening grains that melt on hot rotis and dals.'],
+    aroma: ['soup_kitchen', 'Nutty Firewood Chulha Fragrance', 'Prepared slowly on cow dung firewood embers in heavy brass vessels, developing an irresistible nutty fragrance.'],
+    health: ['favorite', 'Rich in Butyric Acid & Omega-3', 'A2 Gir cow cultured ghee nourishes the intestinal lining, boosts metabolism, and enhances digestive agni without heaviness.'],
+  };
+  const showDD = (k) => {
+    $$('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.dd === k));
+    const [icon, title, text] = DD[k];
+    $('#ddContent').innerHTML = `<i><span class="ms">${icon}</span></i><div><h4>${esc(title)}</h4><p>${esc(text)}</p></div>`;
+  };
+  $('.seg').onclick = (e) => { const b = e.target.closest('[data-dd]'); if (b) showDD(b.dataset.dd); };
+  showDD('granules');
+
+  // ---- pincode (real serviceability check) ----
+  $('#pinForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const pin = $('#pincodeInput').value.trim(), msg = $('#pincodeMsg');
+    if (!/^\d{6}$/.test(pin)) { msg.className = 'pin-msg no'; msg.innerHTML = '<span class="ms">error</span><span>Please enter a valid 6-digit pincode.</span>'; return; }
+    const r = await api('/api/delivery/check/' + pin).catch((err) => ({ ok: false, message: err.message }));
+    msg.className = 'pin-msg ' + (r.ok ? 'ok' : 'no');
+    msg.innerHTML = `<span class="ms">${r.ok ? 'task_alt' : 'error'}</span><span>${r.ok ? `We deliver to ${esc(pin)}! ${esc(r.message)}.` : esc(r.message)}</span>`;
+  };
+})();
+</script>
+</body>
+</html>
