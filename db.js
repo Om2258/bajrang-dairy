@@ -260,12 +260,17 @@ const getSecret = () => SECRET;
 let readyPromise = null;
 function ready() {
   readyPromise ||= (async () => {
-    if (!REMOTE_URL) await client.execute('PRAGMA journal_mode = WAL').catch(() => {});
+    if (!REMOTE_URL) {
+      await client.execute('PRAGMA busy_timeout = 5000').catch(() => {}); // wait for another writer instead of failing
+      await client.execute('PRAGMA journal_mode = WAL').catch(() => {});
+    }
     await client.execute('PRAGMA foreign_keys = ON').catch(() => {});
     await client.executeMultiple(SCHEMA);
     // migrations
+    // (several serverless copies can start at once, so another one may have just added the column)
     if (!(await db.get("SELECT 1 FROM pragma_table_info('coupons') WHERE name = 'first_order_only'"))) {
-      await db.exec('ALTER TABLE coupons ADD COLUMN first_order_only INTEGER NOT NULL DEFAULT 0');
+      try { await db.exec('ALTER TABLE coupons ADD COLUMN first_order_only INTEGER NOT NULL DEFAULT 0'); }
+      catch (e) { if (!/duplicate column/i.test(e.message)) throw e; }
     }
     await client.batch(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => ({ sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: [k, v] })), 'write');
     await seed();
