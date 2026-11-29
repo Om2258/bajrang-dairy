@@ -94,5 +94,6 @@ public/          Website pages (no build step)
 data/            Database + secret (created automatically, not in git; DATA_DIR overrides the location)
 render.yaml      Render deploy config (web service + persistent disk)
 vercel.json      Vercel config (clean page URLs)
+store-settings.json  Public store details (name, phone, email…) applied once whenever this file changes
 scripts/         set-staff-login.js — change a staff email/password from the store computer
 ```

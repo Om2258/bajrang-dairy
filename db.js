@@ -185,7 +185,7 @@ const DEFAULT_SETTINGS = {
   smtp_pass: '',
   mail_from: '',
 };
-const HIDDEN_SETTINGS = ['app_secret'];
+const HIDDEN_SETTINGS = ['app_secret', 'store_settings_applied'];
 
 // Settings are read on most requests; keep them for a few seconds so a hosted database isn't asked every time.
 let settingsCache = null, settingsAt = 0;
@@ -256,6 +256,22 @@ async function loadSecret() {
 }
 const getSecret = () => SECRET;
 
+// ---------- store-settings.json: public store details kept in the repo ----------
+// Applied once each time the file changes, so the owner can still edit them later in Owner → Store Settings.
+// Only public details are allowed here — never payment keys or passwords (the repo is public).
+const FILE_SETTING_KEYS = ['store_name', 'tagline', 'announcement', 'support_phone', 'support_email', 'support_hours', 'fssai_no',
+  'legal_name', 'business_address', 'gstin', 'jurisdiction_city', 'return_window_hours', 'delivery_fee', 'free_delivery_above',
+  'cod_enabled', 'cod_fee', 'serviceable_pincodes', 'delivery_days', 'site_url'];
+async function applyStoreSettingsFile() {
+  let values;
+  try { values = require('./store-settings.json'); } catch { return; } // no file = nothing to apply
+  const stamp = crypto.createHash('sha256').update(JSON.stringify(values)).digest('hex').slice(0, 16);
+  const done = await db.get("SELECT value FROM settings WHERE key = 'store_settings_applied'");
+  if (done?.value === stamp) return;
+  for (const [k, v] of Object.entries(values)) if (FILE_SETTING_KEYS.includes(k)) await setSetting(k, v);
+  await setSetting('store_settings_applied', stamp);
+}
+
 // ---------- start-up: create tables, defaults, staff + sample data (once per server start) ----------
 let readyPromise = null;
 function ready() {
@@ -274,6 +290,7 @@ function ready() {
     }
     await client.batch(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => ({ sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: [k, v] })), 'write');
     await seed();
+    await applyStoreSettingsFile();
     SECRET = await loadSecret();
   })().catch((e) => { readyPromise = null; throw e; });
   return readyPromise;
