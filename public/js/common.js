@@ -144,7 +144,7 @@ async function mountLayout() {
     <div class="strip"><div class="wrap">
       <span class="strip-l">${mi('verified')}<span>${esc(s.tagline || 'Vedic Heritage Since 1998')}</span></span>
       ${s.announcement ? `<span class="strip-c">${esc(s.announcement)}</span>` : ''}
-      <span class="strip-r">FSSAI Lic. ${esc(s.fssai_no || '')}</span>
+      <span class="strip-r">${s.fssai_no ? 'FSSAI Lic. ' + esc(s.fssai_no) : ''}</span>
     </div></div>
     <nav class="bottom-nav" aria-label="Quick links">
       <a href="/" class="${onHome ? 'on' : ''}">${mi('cottage')}<span>Home</span></a>
@@ -172,7 +172,7 @@ async function mountLayout() {
       <div><h4>Account</h4><a href="/account">My orders</a><a href="/account#track">Track order</a><a href="/account#addresses">Addresses</a></div>
       <div><h4>Policies</h4><a href="/privacy-policy">Privacy Policy</a><a href="/terms">Terms &amp; Conditions</a><a href="/refund-policy">Refund &amp; Cancellation</a><a href="/shipping-policy">Shipping &amp; Delivery</a></div>
       <div><h4>Contact</h4><a href="/contact">Contact us</a><a href="tel:${esc((s.support_phone || '').replace(/\s/g, ''))}">${esc(s.support_phone || '')}</a><a href="mailto:${esc(s.support_email || '')}">${esc(s.support_email || '')}</a></div>
-      <div class="bottom"><span>© ${new Date().getFullYear()} ${esc(s.store_name || '')}. All rights reserved.</span><span>FSSAI Lic. No. ${esc(s.fssai_no || '')}</span></div>
+      <div class="bottom"><span>© ${new Date().getFullYear()} ${esc(s.store_name || '')}. All rights reserved.</span><span>${s.fssai_no ? 'FSSAI Lic. No. ' + esc(s.fssai_no) : ''}</span></div>
     </div></footer>`);
 
   $('#cartBtn').onclick = Cart.open;

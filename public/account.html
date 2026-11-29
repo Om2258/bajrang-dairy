@@ -111,7 +111,7 @@
     const w = window.open('', '_blank');
     w.document.write(`<html><head><title>Invoice ${esc(o.order_no)}</title><link rel="stylesheet" href="/css/style.css"><style>body{background:#fff;padding:30px}</style></head><body>
       <div class="row"><img src="/img/logo.svg" style="height:60px"><div class="spacer"></div><div style="text-align:right"><h2 style="margin:0">Tax Invoice</h2><div class="small">Order ${esc(o.order_no)}<br>${fmtDate(o.created_at)}</div></div></div>
-      <hr><div class="grid2"><div class="small"><b>Sold by</b><br>${esc(STORE.store_name)}<br>FSSAI ${esc(STORE.fssai_no)}<br>${esc(STORE.support_email)}</div><div class="small"><b>Ship to</b><br>${addressHTML(o.address)}</div></div><br>
+      <hr><div class="grid2"><div class="small"><b>Sold by</b><br>${esc(STORE.store_name)}${STORE.fssai_no ? '<br>FSSAI ' + esc(STORE.fssai_no) : ''}<br>${esc(STORE.support_email)}</div><div class="small"><b>Ship to</b><br>${addressHTML(o.address)}</div></div><br>
       ${itemsHTML(o)}<p class="small muted">Payment: ${payLabel(o.payment_method)} (${esc(o.payment_status)})</p><script>onload=()=>print()<\/script></body></html>`);
     w.document.close();
   }

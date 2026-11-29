@@ -13,7 +13,7 @@
     support_phone: s.support_phone ? `<a href="tel:${esc(s.support_phone.replace(/\s/g, ''))}">${esc(s.support_phone)}</a>` : missing('Phone'),
     support_email: s.support_email ? `<a href="mailto:${esc(s.support_email)}">${esc(s.support_email)}</a>` : missing('Email'),
     support_hours: esc(s.support_hours || 'Mon–Sat, 10 am – 7 pm'),
-    fssai_no: esc(s.fssai_no || ''),
+    fssai_no: s.fssai_no ? esc(s.fssai_no) : missing('FSSAI licence number'),
     delivery_fee: money(s.delivery_fee),
     free_delivery_above: money(s.free_delivery_above),
     cod_fee: money(s.cod_fee),
