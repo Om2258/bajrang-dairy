@@ -1,17 +1,55 @@
-// Database layer — uses Node's built-in SQLite (Node 22.5+), no native deps.
-const { DatabaseSync } = require('node:sqlite');
+// Database layer — SQLite through libSQL.
+//  • On your computer it uses the file data/store.db (nothing to set up).
+//  • On Vercel (or any host without a disk) set TURSO_DATABASE_URL + TURSO_AUTH_TOKEN and it uses a hosted Turso
+//    database instead — same SQL, so the store works the same everywhere.
+const { createClient } = require('@libsql/client');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
-// DATA_DIR can point at a persistent disk on the host (e.g. Render disk mounted at /var/data)
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
-fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_PATH = path.join(DATA_DIR, 'store.db');
-const db = new DatabaseSync(DB_PATH);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+const REMOTE_URL = process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '';
+if (!REMOTE_URL && process.env.VERCEL) {
+  throw new Error('No database: connect a Turso database to this Vercel project (TURSO_DATABASE_URL and TURSO_AUTH_TOKEN).');
+}
+if (!REMOTE_URL) fs.mkdirSync(DATA_DIR, { recursive: true });
+const client = REMOTE_URL
+  ? createClient({ url: REMOTE_URL, authToken: process.env.TURSO_AUTH_TOKEN || process.env.LIBSQL_AUTH_TOKEN })
+  : createClient({ url: 'file:' + DB_PATH });
 
-db.exec(`
+// ---------- tiny query helpers: await db.get / db.all / db.run, and db.tx for transactions ----------
+const toArgs = (a) => {
+  const args = a.length === 1 && a[0] && typeof a[0] === 'object' && !Array.isArray(a[0]) ? a[0] : a;
+  if (Array.isArray(args)) return args.map((v) => (v === undefined ? null : v));
+  return Object.fromEntries(Object.entries(args).map(([k, v]) => [k, v === undefined ? null : v]));
+};
+const toRow = (r, row) => Object.fromEntries(r.columns.map((c, i) => [c, typeof row[i] === 'bigint' ? Number(row[i]) : row[i]]));
+function handle(h) {
+  const exec = (sql, a) => h.execute({ sql, args: toArgs(a) });
+  return {
+    async get(sql, ...a) { const r = await exec(sql, a); return r.rows.length ? toRow(r, r.rows[0]) : undefined; },
+    async all(sql, ...a) { const r = await exec(sql, a); return r.rows.map((row) => toRow(r, row)); },
+    async run(sql, ...a) {
+      const r = await exec(sql, a);
+      return { changes: r.rowsAffected, lastInsertRowid: r.lastInsertRowid == null ? undefined : Number(r.lastInsertRowid) };
+    },
+  };
+}
+const db = {
+  ...handle(client),
+  exec: (sql) => client.executeMultiple(sql),
+  remote: Boolean(REMOTE_URL),
+  // runs fn(q) inside one write transaction; q has the same get/all/run helpers
+  async tx(fn) {
+    const t = await client.transaction('write');
+    try { const out = await fn(handle(t)); await t.commit(); return out; }
+    catch (e) { try { await t.rollback(); } catch { /* already closed */ } throw e; }
+    finally { t.close(); }
+  },
+};
+
+const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -97,12 +135,7 @@ CREATE TABLE IF NOT EXISTS logs (
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_logs_created ON logs(created_at);
-`);
-
-// ---------- migrations ----------
-if (!db.prepare("SELECT 1 FROM pragma_table_info('coupons') WHERE name = 'first_order_only'").get()) {
-  db.exec('ALTER TABLE coupons ADD COLUMN first_order_only INTEGER NOT NULL DEFAULT 0');
-}
+`;
 
 // ---------- password hashing (scrypt) ----------
 function hashPassword(pw) {
@@ -152,70 +185,102 @@ const DEFAULT_SETTINGS = {
   smtp_pass: '',
   mail_from: '',
 };
-const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
-for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
+const HIDDEN_SETTINGS = ['app_secret'];
 
-function getSettings() {
-  const out = {};
-  for (const r of db.prepare('SELECT key, value FROM settings').all()) out[r.key] = r.value;
+// Settings are read on most requests; keep them for a few seconds so a hosted database isn't asked every time.
+let settingsCache = null, settingsAt = 0;
+async function getSettings() {
+  if (!settingsCache || Date.now() - settingsAt > 3000) {
+    const out = {};
+    for (const r of await db.all('SELECT key, value FROM settings')) if (!HIDDEN_SETTINGS.includes(r.key)) out[r.key] = r.value;
+    settingsCache = out; settingsAt = Date.now();
+  }
+  const out = { ...settingsCache };
   // env vars override stored payment keys (recommended for production)
   if (process.env.RAZORPAY_KEY_ID) out.razorpay_key_id = process.env.RAZORPAY_KEY_ID;
   if (process.env.RAZORPAY_KEY_SECRET) out.razorpay_key_secret = process.env.RAZORPAY_KEY_SECRET;
   if (process.env.RAZORPAY_WEBHOOK_SECRET) out.razorpay_webhook_secret = process.env.RAZORPAY_WEBHOOK_SECRET;
   return out;
 }
-function setSetting(key, value) {
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-    .run(key, String(value ?? ''));
+async function setSetting(key, value) {
+  await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, String(value ?? ''));
+  settingsCache = null;
 }
 
 // ---------- seed ----------
-function seed() {
-  const prod = process.env.NODE_ENV === 'production';
+async function seed() {
+  const prod = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
   const staff = [
     ['Store Owner', process.env.OWNER_EMAIL || 'owner@bajrangdairy.test', process.env.OWNER_PASSWORD, 'owner123', 'owner'],
     ['Developer', process.env.DEV_EMAIL || 'dev@bajrangdairy.test', process.env.DEV_PASSWORD, 'dev12345', 'developer'],
   ];
   for (const [name, email, envPw, devDefault, role] of staff) {
     // only for a brand-new store: once an owner / developer exists (even with a changed email), never add another
-    const exists = db.prepare('SELECT id FROM users WHERE email = ? OR role = ?').get(email.toLowerCase(), role);
-    if (exists) continue;
+    if (await db.get('SELECT id FROM users WHERE email = ? OR role = ?', email.toLowerCase(), role)) continue;
     // The demo passwords are public (README / GitHub), so a live site must never be created with them.
     if (prod && (!envPw || envPw.length < 10 || envPw === devDefault)) {
       throw new Error(`Set ${role === 'owner' ? 'OWNER' : 'DEV'}_PASSWORD (10+ characters, not the demo one) before the first production start.`);
     }
-    db.prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)')
-      .run(name, email.toLowerCase(), hashPassword(envPw || devDefault), role);
+    await db.run('INSERT OR IGNORE INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)', name, email.toLowerCase(), hashPassword(envPw || devDefault), role);
   }
 
-  const count = db.prepare('SELECT COUNT(*) c FROM products').get().c;
-  if (count === 0) {
+  if ((await db.get('SELECT COUNT(*) c FROM products')).c === 0) {
     const desc = 'Made from pure cow milk the traditional way — milk is set into curd, hand-churned (bilona) into makkhan and slow-cooked on a low flame until it turns golden and danedar. Rich aroma, granular texture and nothing added. No preservatives, no colours, no shortcuts.';
-    const ins = db.prepare(`INSERT INTO products (slug, name, tagline, description, category, size_label, price, mrp, stock, image, badge, sort)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-    ins.run('amrit-cow-ghee-500ml', 'Amrit Shuddh Desi Cow Ghee', 'Danedar texture, rich aroma', desc, 'Cow Ghee', '500 ml', 449, 499, 120, '/img/design/amrit-cow-ghee-1l.jpg', '', 5);
-    ins.run('amrit-cow-ghee-1l', 'Amrit Shuddh Desi Cow Ghee', 'Danedar texture, rich aroma', desc, 'Cow Ghee', '1 Litre', 849, 949, 150, '/img/design/amrit-cow-ghee-1l.jpg', '', 1);
-    ins.run('amrit-cow-ghee-5l', 'Amrit Shuddh Desi Cow Ghee — Family Tin', 'Best value for big families', desc, 'Cow Ghee', '5 Litre Tin', 3999, 4599, 40, '/img/design/amrit-cow-ghee-5l.jpg', '', 3);
-    ins.run('amrit-bilona-a2-ghee-500ml', 'Amrit Bilona A2 Gir Cow Ghee', 'Hand-churned from curd, small batch', 'Small-batch A2 ghee from desi Gir cows. Curd is churned with a wooden bilona at dawn and the makkhan is slow-cooked in brass vessels. Deep golden colour, nutty aroma — the way our grandmothers made it.', 'A2 Ghee', '500 ml', 1199, 1299, 60, '/img/design/amrit-bilona-a2-ghee-500ml.jpg', 'Bestseller', 2);
-    ins.run('amrit-buffalo-ghee-1l', 'Amrit Shuddh Buffalo Ghee', 'Creamy white, perfect for sweets', 'Pure buffalo milk ghee with a mild flavour and creamy white grain. Ideal for mithai, halwa and festive cooking.', 'Buffalo Ghee', '1 Litre', 749, 829, 80, '/img/design/amrit-buffalo-ghee-1l.jpg', '', 4);
-    ins.run('amrit-cow-ghee-200ml', 'Amrit Shuddh Desi Cow Ghee — Trial Pack', 'Try before you stock up', desc, 'Cow Ghee', '200 ml', 199, 229, 200, '/img/design/amrit-cow-ghee-1l.jpg', 'Trial', 6);
-    db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order) VALUES ('WELCOME10', 'percent', 10, 499), ('AMRIT100', 'flat', 100, 1499)").run();
+    const sql = `INSERT OR IGNORE INTO products (slug, name, tagline, description, category, size_label, price, mrp, stock, image, badge, sort)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    const rows = [
+      ['amrit-cow-ghee-500ml', 'Amrit Shuddh Desi Cow Ghee', 'Danedar texture, rich aroma', desc, 'Cow Ghee', '500 ml', 449, 499, 120, '/img/design/amrit-cow-ghee-1l.jpg', '', 5],
+      ['amrit-cow-ghee-1l', 'Amrit Shuddh Desi Cow Ghee', 'Danedar texture, rich aroma', desc, 'Cow Ghee', '1 Litre', 849, 949, 150, '/img/design/amrit-cow-ghee-1l.jpg', '', 1],
+      ['amrit-cow-ghee-5l', 'Amrit Shuddh Desi Cow Ghee — Family Tin', 'Best value for big families', desc, 'Cow Ghee', '5 Litre Tin', 3999, 4599, 40, '/img/design/amrit-cow-ghee-5l.jpg', '', 3],
+      ['amrit-bilona-a2-ghee-500ml', 'Amrit Bilona A2 Gir Cow Ghee', 'Hand-churned from curd, small batch', 'Small-batch A2 ghee from desi Gir cows. Curd is churned with a wooden bilona at dawn and the makkhan is slow-cooked in brass vessels. Deep golden colour, nutty aroma — the way our grandmothers made it.', 'A2 Ghee', '500 ml', 1199, 1299, 60, '/img/design/amrit-bilona-a2-ghee-500ml.jpg', 'Bestseller', 2],
+      ['amrit-buffalo-ghee-1l', 'Amrit Shuddh Buffalo Ghee', 'Creamy white, perfect for sweets', 'Pure buffalo milk ghee with a mild flavour and creamy white grain. Ideal for mithai, halwa and festive cooking.', 'Buffalo Ghee', '1 Litre', 749, 829, 80, '/img/design/amrit-buffalo-ghee-1l.jpg', '', 4],
+      ['amrit-cow-ghee-200ml', 'Amrit Shuddh Desi Cow Ghee — Trial Pack', 'Try before you stock up', desc, 'Cow Ghee', '200 ml', 199, 229, 200, '/img/design/amrit-cow-ghee-1l.jpg', 'Trial', 6],
+    ];
+    await client.batch(rows.map((args) => ({ sql, args })), 'write');
+    await db.run("INSERT OR IGNORE INTO coupons (code, type, value, min_order) VALUES ('WELCOME10', 'percent', 10, 499), ('AMRIT100', 'flat', 100, 1499)");
   }
   // welcome offer advertised on the home page
-  db.prepare("INSERT OR IGNORE INTO coupons (code, type, value, min_order, first_order_only) VALUES ('AMRIT150', 'flat', 150, 999, 1)").run();
+  await db.run("INSERT OR IGNORE INTO coupons (code, type, value, min_order, first_order_only) VALUES ('AMRIT150', 'flat', 150, 999, 1)");
 }
-seed();
 
+// ---------- token secret: APP_SECRET env, else kept in the database so every server copy shares it ----------
+let SECRET = null;
+async function loadSecret() {
+  if (process.env.APP_SECRET) return process.env.APP_SECRET;
+  const row = await db.get("SELECT value FROM settings WHERE key = 'app_secret'");
+  if (row?.value) return row.value;
+  const file = path.join(DATA_DIR, '.secret'); // older local installs kept it in a file — reuse it so logins stay valid
+  let s = null; try { s = fs.readFileSync(file, 'utf8').trim(); } catch { /* none */ }
+  await db.run("INSERT OR IGNORE INTO settings (key, value) VALUES ('app_secret', ?)", s || crypto.randomBytes(32).toString('hex'));
+  return (await db.get("SELECT value FROM settings WHERE key = 'app_secret'")).value;
+}
+const getSecret = () => SECRET;
+
+// ---------- start-up: create tables, defaults, staff + sample data (once per server start) ----------
+let readyPromise = null;
+function ready() {
+  readyPromise ||= (async () => {
+    if (!REMOTE_URL) await client.execute('PRAGMA journal_mode = WAL').catch(() => {});
+    await client.execute('PRAGMA foreign_keys = ON').catch(() => {});
+    await client.executeMultiple(SCHEMA);
+    // migrations
+    if (!(await db.get("SELECT 1 FROM pragma_table_info('coupons') WHERE name = 'first_order_only'"))) {
+      await db.exec('ALTER TABLE coupons ADD COLUMN first_order_only INTEGER NOT NULL DEFAULT 0');
+    }
+    await client.batch(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => ({ sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: [k, v] })), 'write');
+    await seed();
+    SECRET = await loadSecret();
+  })().catch((e) => { readyPromise = null; throw e; });
+  return readyPromise;
+}
+
+// request / error log for the developer dashboard — never blocks or breaks a request
 function log(level, fields = {}) {
-  try {
-    db.prepare('INSERT INTO logs (level, method, path, status, ms, user_id, ip, msg) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(level, fields.method ?? null, fields.path ?? null, fields.status ?? null, fields.ms ?? null,
-        fields.user_id ?? null, fields.ip ?? null, fields.msg ?? null);
-  } catch { /* never let logging break a request */ }
+  db.run('INSERT INTO logs (level, method, path, status, ms, user_id, ip, msg) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    level, fields.method ?? null, fields.path ?? null, fields.status ?? null, fields.ms ?? null,
+    fields.user_id ?? null, fields.ip ?? null, fields.msg ?? null).catch(() => {});
+  // keep the log table bounded (checked now and then instead of a timer, which serverless hosts don't run)
+  if (Math.random() < 0.02) db.run('DELETE FROM logs WHERE id < (SELECT MAX(id) - 5000 FROM logs)').catch(() => {});
 }
-// keep the log table bounded
-setInterval(() => {
-  try { db.prepare('DELETE FROM logs WHERE id < (SELECT MAX(id) - 5000 FROM logs)').run(); } catch {}
-}, 10 * 60 * 1000).unref();
 
-module.exports = { db, DATA_DIR, DB_PATH, hashPassword, verifyPassword, getSettings, setSetting, log };
+module.exports = { db, client, ready, getSecret, DATA_DIR, DB_PATH, hashPassword, verifyPassword, getSettings, setSetting, log };

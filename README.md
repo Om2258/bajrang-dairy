@@ -10,7 +10,7 @@ An online store for **Amrit Shuddh Desi Ghee** by Bajrang Dairy: customers brows
 
 ## Run it
 
-Needs **Node.js 22.5 or newer** (it uses the built-in SQLite, so there is nothing to compile).
+Needs **Node.js 22.5 or newer**.
 
 ```bash
 npm install
@@ -48,6 +48,17 @@ The owner updates each order: *Order placed → Confirmed → Packed → Shipped
 
 To automate shipping later (Shiprocket, Delhivery API), call their API from the `PUT /api/owner/orders/:id` handler in `server.js` when the status becomes `packed` or `shipped`.
 
+## Deploy on Vercel (free) with a Turso database
+
+Vercel has no disk, so the database lives in [Turso](https://turso.tech) — hosted SQLite, same tables, free tier, no card.
+
+1. Turso: sign up with GitHub → create a database (to keep your current data, upload `data/store.db`; otherwise start empty).
+2. Vercel: sign up with GitHub → **Add New → Project** → import this repo → Deploy.
+3. Connect the database: Turso dashboard → **Integrations → Vercel** (or Vercel → Storage → Turso). This adds `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` to the project. Redeploy.
+4. Starting with an empty database? Also add `OWNER_EMAIL`, `OWNER_PASSWORD`, `DEV_EMAIL`, `DEV_PASSWORD` (10+ characters) in Vercel → Settings → Environment Variables before the first visit.
+
+Locally nothing changes — without `TURSO_DATABASE_URL` the store keeps using `data/store.db`.
+
 ## Deploy on Render
 
 The repo includes `render.yaml`, so Render sets everything up from GitHub:
@@ -73,7 +84,7 @@ After the first deploy: log in as developer, add Razorpay keys and the webhook (
 
 ```
 server.js        API: auth, products, cart pricing, orders, payments, dashboards
-db.js            SQLite schema, settings, seed data
+db.js            SQLite schema (local file or Turso), settings, seed data
 public/          Website pages (no build step)
   index.html     Home + shop       product.html   Product page
   checkout.html  Checkout          login.html     Login / sign up
@@ -82,4 +93,6 @@ public/          Website pages (no build step)
   css/style.css  js/common.js      img/
 data/            Database + secret (created automatically, not in git; DATA_DIR overrides the location)
 render.yaml      Render deploy config (web service + persistent disk)
+vercel.json      Vercel config (clean page URLs)
+scripts/         set-staff-login.js — change a staff email/password from the store computer
 ```

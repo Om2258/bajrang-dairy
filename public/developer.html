@@ -116,13 +116,13 @@
       return `<div class="page-head"><h1>Maintenance</h1></div>
         <div class="panel"><div class="setting-row"><div><b>Maintenance mode</b><div class="small muted">Shows a banner on the store and blocks new orders from customers. Owner and developer accounts can still place orders to test.</div></div>
           <label class="switch"><input type="checkbox" id="mm" ${s.maintenance_mode === '1' ? 'checked' : ''}><span></span></label></div>
-        <div class="setting-row"><div><b>Download database backup</b><div class="small muted">A full SQLite snapshot of products, orders, users and settings. Store it somewhere safe — it contains customer data.</div></div><button class="btn sm" id="bk">⬇ Download backup</button></div></div>
+        <div class="setting-row"><div><b>Download database backup</b><div class="small muted">A full copy (JSON) of products, orders, users and settings. Store it somewhere safe — it contains customer data.</div></div><button class="btn sm" id="bk">⬇ Download backup</button></div></div>
         <div class="panel"><h3>Deployment checklist</h3><ul class="small" style="line-height:2">
           <li>Set <span class="mono">APP_SECRET</span> to a long random value in <span class="mono">.env</span></li>
           <li>Change the default owner and developer passwords (Users &amp; Roles → Reset password)</li>
           <li>Add <b>live</b> Razorpay keys and the webhook secret, then turn off demo payments</li>
           <li>Serve the site over HTTPS (Nginx/Caddy reverse proxy, or a host like Render/Railway)</li>
-          <li>Schedule regular database backups of <span class="mono">data/store.db</span></li></ul></div>`;
+          <li>Download a backup regularly (button above)</li></ul></div>`;
     },
 
     async api() {
@@ -179,7 +179,7 @@
       $('#bk').onclick = async () => {
         const r = await fetch('/api/dev/backup', { headers: { Authorization: 'Bearer ' + Auth.token } });
         if (!r.ok) return toast('Backup failed', true);
-        const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = `bajrang-dairy-backup-${new Date().toISOString().slice(0, 10)}.db`; a.click();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = (r.headers.get('content-disposition') || '').match(/filename="?([^";]+)/)?.[1] || 'bajrang-dairy-backup.json'; a.click();
       };
     }
   }
