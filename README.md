@@ -59,15 +59,13 @@ Vercel has no disk, so the database lives in [Turso](https://turso.tech) — hos
 
 Locally nothing changes — without `TURSO_DATABASE_URL` the store keeps using `data/store.db`.
 
-## Deploy on Render
+## Backend on Render (optional)
 
-The repo includes `render.yaml`, so Render sets everything up from GitHub:
+The website can stay on Vercel while the API runs on Render: `render.yaml` sets up a free Render web service (`bajrang-dairy-api`) that uses the same Turso database, and `vercel.json` forwards `/api/*` to it, so the browser still talks to one address.
 
-1. Push this repo to GitHub.
-2. On [render.com](https://render.com) → **New → Blueprint** → pick the repo.
-3. Render asks for `OWNER_EMAIL`, `OWNER_PASSWORD`, `DEV_EMAIL`, `DEV_PASSWORD` (strong, 10+ characters) and `SITE_URL` (e.g. `https://bajrang-dairy.onrender.com`, or your domain later). `APP_SECRET` is generated for you.
-4. It creates a **Starter** web service in Singapore with a 1 GB disk at `/var/data` for the database. The disk is what keeps orders and accounts — Render's free plan and serverless hosts like Vercel wipe files, so the store would lose its data there.
-5. Every `git push` redeploys the site. HTTPS is automatic; add your domain under **Settings → Custom Domains**.
+1. On [render.com](https://render.com) → **New → Blueprint** → pick this repo.
+2. Render asks for `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `SMTP_PASS` — copy them from Vercel → Settings → Environment Variables.
+3. Every `git push` redeploys both. The free plan sleeps after 15 minutes without visitors, so the first request after that takes about a minute.
 
 After the first deploy: log in as developer, add Razorpay keys and the webhook (`https://YOUR-SITE/api/webhooks/razorpay`), set up email, and fill in Business details as owner.
 
@@ -92,8 +90,8 @@ public/          Website pages (no build step)
   owner.html     Owner dashboard   developer.html Developer dashboard
   css/style.css  js/common.js      img/
 data/            Database + secret (created automatically, not in git; DATA_DIR overrides the location)
-render.yaml      Render deploy config (web service + persistent disk)
-vercel.json      Vercel config (clean page URLs)
+render.yaml      Render deploy config (backend API, uses the Turso database)
+vercel.json      Vercel config (clean page URLs, /api forwarded to Render)
 store-settings.json  Public store details (name, phone, email…) applied once whenever this file changes
 scripts/         set-staff-login.js — change a staff email/password from the store computer
 ```

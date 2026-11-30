@@ -10,7 +10,8 @@ const { db, ready, getSecret, DB_PATH, hashPassword, verifyPassword, getSettings
 
 const app = express();
 // behind Vercel / Render / Cloudflare / Nginx: use the visitor's real IP (rate limits, logs)
-if (process.env.TRUST_PROXY || process.env.VERCEL) app.set('trust proxy', 1);
+// number of proxies in front of the app (Render behind the Vercel /api rewrite = 2), so req.ip is the customer's IP
+if (process.env.TRUST_PROXY || process.env.VERCEL) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 const PORT = process.env.PORT || 3000;
 // 127.0.0.1 = only this computer can open the site (safe for development).
 // On a hosting server set HOST=0.0.0.0 (or NODE_ENV=production) so the internet / reverse proxy can reach it.
@@ -263,7 +264,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw new HttpError(401, 'Wrong email or password');
   if (!u.active) throw new HttpError(403, 'This account has been disabled');
   // The demo staff passwords are printed in the README, so they only work on this computer itself.
-  const fromInternet = Boolean(process.env.VERCEL || req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'])
+  const fromInternet = Boolean(process.env.VERCEL || process.env.RENDER || req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'])
     || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
   if (['owner', 'developer'].includes(u.role) && fromInternet && ['owner123', 'dev12345'].some((p) => verifyPassword(p, u.password_hash))) {
     throw new HttpError(403, 'This staff account still uses the demo password. Change it first on the store computer (http://localhost:3000 → Account → Password).');
@@ -612,7 +613,7 @@ app.get('/api/dev/health', auth('developer'), wrap(async (req, res) => {
     db.get("SELECT AVG(ms) v FROM logs WHERE created_at >= datetime('now','-1 hour') AND ms IS NOT NULL"),
   ]);
   res.json({
-    status: 'ok', node: process.version, platform: `${os.type()} ${os.release()}${process.env.VERCEL ? ' (Vercel)' : ''}`, uptime_s: Math.round((Date.now() - STARTED_AT) / 1000),
+    status: 'ok', node: process.version, platform: `${os.type()} ${os.release()}${process.env.VERCEL ? ' (Vercel)' : process.env.RENDER ? ' (Render)' : ''}`, uptime_s: Math.round((Date.now() - STARTED_AT) / 1000),
     memory_mb: Math.round(mem.rss / 1048576), heap_mb: Math.round(mem.heapUsed / 1048576), load: os.loadavg().map((x) => x.toFixed(2)),
     db_size_kb: Math.round((dbSize || 0) / 1024), database: db.remote ? 'Turso (hosted)' : 'local file',
     counts: { users, products, orders, logs },

@@ -10,8 +10,8 @@ const crypto = require('crypto');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const DB_PATH = path.join(DATA_DIR, 'store.db');
 const REMOTE_URL = process.env.TURSO_DATABASE_URL || process.env.LIBSQL_URL || '';
-if (!REMOTE_URL && process.env.VERCEL) {
-  throw new Error('No database: connect a Turso database to this Vercel project (TURSO_DATABASE_URL and TURSO_AUTH_TOKEN).');
+if (!REMOTE_URL && (process.env.VERCEL || process.env.RENDER)) {
+  throw new Error('No database: set TURSO_DATABASE_URL and TURSO_AUTH_TOKEN (Turso) on this host — its disk is wiped on every deploy.');
 }
 if (!REMOTE_URL) fs.mkdirSync(DATA_DIR, { recursive: true });
 const client = REMOTE_URL
@@ -214,7 +214,7 @@ async function setSetting(key, value) {
 
 // ---------- seed ----------
 async function seed() {
-  const prod = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+  const prod = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL || process.env.RENDER);
   const staff = [
     ['Store Owner', process.env.OWNER_EMAIL || 'owner@bajrangdairy.test', process.env.OWNER_PASSWORD, 'owner123', 'owner'],
     ['Developer', process.env.DEV_EMAIL || 'dev@bajrangdairy.test', process.env.DEV_PASSWORD, 'dev12345', 'developer'],
