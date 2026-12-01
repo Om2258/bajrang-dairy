@@ -61,11 +61,11 @@ Locally nothing changes — without `TURSO_DATABASE_URL` the store keeps using `
 
 ## Backend on Render (optional)
 
-The website can stay on Vercel while the API runs on Render: `render.yaml` sets up a free Render web service (`bajrang-dairy-api`) that uses the same Turso database, and `vercel.json` forwards `/api/*` to it, so the browser still talks to one address.
+Vercel already runs the backend (the live store does not use Render). If you ever want the API on Render instead, `render.yaml` sets up a free Render web service (`bajrang-dairy-api`) that uses the same Turso database; then add a rewrite in `vercel.json` that forwards `/api/:path*` to it, so the browser still talks to one address.
 
 1. On [render.com](https://render.com) → **New → Blueprint** → pick this repo.
 2. Render asks for `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `SMTP_PASS` — copy them from Vercel → Settings → Environment Variables.
-3. Every `git push` redeploys both. The free plan sleeps after 15 minutes without visitors, so the first request after that takes about a minute.
+3. Add the `vercel.json` rewrite and push. Every `git push` redeploys both. The free plan sleeps after 15 minutes without visitors, so the first request after that takes about a minute.
 
 After the first deploy: log in as developer, add Razorpay keys and the webhook (`https://YOUR-SITE/api/webhooks/razorpay`), set up email, and fill in Business details as owner.
 
@@ -90,8 +90,8 @@ public/          Website pages (no build step)
   owner.html     Owner dashboard   developer.html Developer dashboard
   css/style.css  js/common.js      img/
 data/            Database + secret (created automatically, not in git; DATA_DIR overrides the location)
-render.yaml      Render deploy config (backend API, uses the Turso database)
-vercel.json      Vercel config (clean page URLs, /api forwarded to Render)
+render.yaml      Optional Render config for the backend API (not used by the live store)
+vercel.json      Vercel config (clean page URLs, Mumbai region)
 store-settings.json  Public store details (name, phone, email…) applied once whenever this file changes
 scripts/         set-staff-login.js — change a staff email/password from the store computer
 ```
