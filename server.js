@@ -629,8 +629,11 @@ app.get('/api/dev/settings', auth('developer'), wrap(async (req, res) => {
   const s = await getSettings();
   res.json(Object.fromEntries(DEV_KEYS.map((k) => [k, SECRET_KEYS.includes(k) ? (s[k] ? '••••' + s[k].slice(-4) : '') : s[k]])));
 }));
-app.put('/api/dev/settings', auth('developer'), wrap(async (req, res) => {
+// The owner may set the outgoing-email settings too (so password resets work even if the developer login is lost).
+const OWNER_EMAIL_KEYS = ['smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'mail_from'];
+app.put('/api/dev/settings', auth('developer', 'owner'), wrap(async (req, res) => {
   const b = req.body || {};
+  if (req.user.role === 'owner' && Object.keys(b).some((k) => !OWNER_EMAIL_KEYS.includes(k))) throw new HttpError(403, 'The owner can only change the email settings');
   if (b.site_url && !/^https?:\/\/[^\s/]+\/?$/.test(String(b.site_url).trim())) return res.status(400).json({ error: 'Site URL must look like https://yourdomain.in' });
   if (b.smtp_port && !/^\d{2,5}$/.test(String(b.smtp_port))) return res.status(400).json({ error: 'SMTP port must be a number' });
   for (const k of DEV_KEYS) {
@@ -641,7 +644,7 @@ app.put('/api/dev/settings', auth('developer'), wrap(async (req, res) => {
   log('info', { path: '/api/dev/settings', user_id: req.user.id, msg: 'Developer settings changed: ' + Object.keys(b).join(', ') });
   res.json({ ok: true });
 }));
-app.post('/api/dev/test-email', auth('developer'), wrap(async (req, res) => {
+app.post('/api/dev/test-email', auth('developer', 'owner'), wrap(async (req, res) => {
   const to = String(req.body?.to || req.user.email).trim();
   try { await sendMail({ to, subject: 'Test email from your store', text: 'Email sending works. Password reset emails will be delivered.' }); }
   catch (e) { log('error', { path: req.path, msg: 'Test email failed: ' + e.message }); throw new HttpError(502, 'Could not send: ' + e.message); }
