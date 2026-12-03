@@ -665,6 +665,24 @@ app.put('/api/dev/settings', auth('developer', 'owner'), wrap(async (req, res) =
   log('info', { path: '/api/dev/settings', user_id: req.user.id, msg: 'Developer settings changed: ' + Object.keys(b).join(', ') });
   res.json({ ok: true });
 }));
+// One-time setup from the store owner's Mac: `node scripts/send-email-to-live.js` sends the Gmail settings that
+// already work on the Mac. It proves itself with a random token kept only on that Mac; Vercel holds just its SHA-256
+// (SETUP_TOKEN_SHA256). Without that env var this endpoint does nothing.
+app.post('/api/setup/email', wrap(async (req, res) => {
+  rateLimit('setup:' + req.ip);
+  const want = String(process.env.SETUP_TOKEN_SHA256 || '').trim().toLowerCase();
+  const got = sha(String(req.body?.token || ''));
+  if (!/^[0-9a-f]{64}$/.test(want) || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(want))) throw new HttpError(403, 'Not allowed');
+  const b = req.body || {};
+  const host = String(b.smtp_host || '').trim(), user = String(b.smtp_user || '').trim(), pass = String(b.smtp_pass || '').replace(/\s+/g, '');
+  const port = String(b.smtp_port || '465').trim();
+  if (!host || !user || !pass || !/^\d{2,5}$/.test(port)) throw new HttpError(400, 'Email server, port, address and password are all needed');
+  for (const [k, v] of Object.entries({ smtp_host: host, smtp_port: port, smtp_user: user, smtp_pass: pass })) await setSetting(k, v);
+  log('info', { path: req.path, msg: 'Email settings set from the owner\'s Mac (setup token)' });
+  try { await sendMail({ to: user, subject: 'Your live store can send email', text: 'Email sending works on the live store. "Forgot password" codes will now be delivered.' }); }
+  catch (e) { log('error', { path: req.path, msg: 'Setup test email failed: ' + e.message }); throw new HttpError(502, 'Saved, but Gmail refused to send: ' + e.message); }
+  res.json({ ok: true, sent_to: user });
+}));
 app.post('/api/dev/test-email', auth('developer', 'owner'), wrap(async (req, res) => {
   const to = String(req.body?.to || req.user.email).trim();
   try { await sendMail({ to, subject: 'Test email from your store', text: 'Email sending works. Password reset emails will be delivered.' }); }
