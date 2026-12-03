@@ -58,13 +58,6 @@ async function sendMail({ to, subject, text, html }) {
   return transport.sendMail({ from: s.mail_from || `${s.store_name} <${s.smtp_user}>`, to, subject, text, html });
 }
 // public address used in emailed links; never trust the Host header for this on a live site
-function siteUrl(req, s) {
-  const configured = (process.env.SITE_URL || s.site_url || '').replace(/\/+$/, '');
-  if (configured) return configured;
-  const host = req.get('host') || '';
-  return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ? `${req.protocol}://${host}` : null;
-}
-
 function isServiceable(pincode, s) {
   if (!/^\d{6}$/.test(String(pincode))) return false;
   const list = (s.serviceable_pincodes || '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -275,37 +268,40 @@ app.post('/api/auth/login', wrap(async (req, res) => {
 
 app.get('/api/auth/me', auth(), (req, res) => res.json(publicUser(req.user)));
 
-const RESET_MINUTES = 30;
+const RESET_MINUTES = 30;       // old emailed links still work for this long
+const OTP_MINUTES = 10;         // a 6-digit code emailed for "Forgot password"
+const OTP_TRIES = 5;            // wrong codes allowed before a new one must be requested
 const sha = (v) => crypto.createHash('sha256').update(v).digest('hex');
+const otpHash = (userId, code) => sha(`otp:${userId}:${code}`);
 app.post('/api/auth/forgot', wrap(async (req, res) => {
   rateLimit('forgot:' + req.ip);
   const email = String(req.body?.email || '').trim().toLowerCase();
   if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Enter a valid email');
   rateLimit('forgot:' + email);
   // same answer whether or not the account exists, so emails cannot be probed
-  const reply = { ok: true, message: 'If an account exists for this email, we have sent a link to reset the password. Please check your inbox and spam folder.' };
+  const reply = { ok: true, message: 'If an account exists for this email, we have sent a 6-digit code to it. Please check your inbox and spam folder.' };
   const s = await getSettings();
-  const base = siteUrl(req, s);
-  if (!emailReady(s) || !base) {
+  if (!emailReady(s)) {
     // same answer for every email, so this still doesn't reveal which accounts exist
-    log('error', { path: req.path, msg: 'Password reset requested but email / Site URL is not set up (Developer → Email & Site)' });
+    log('error', { path: req.path, msg: 'Password reset requested but email is not set up (Developer → Email)' });
     const contact = [s.support_phone, s.support_email].filter(Boolean).join(' or ');
     throw new HttpError(400, `Password reset by email isn't available yet. Please contact us${contact ? ' at ' + contact : ''} to reset your password.`);
   }
   const u = await db.get('SELECT * FROM users WHERE email = ? AND active = 1', email);
   if (!u) return res.json(reply);
-  const token = crypto.randomBytes(32).toString('base64url');
+  const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
   await db.run('DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?', u.id, Date.now());
-  await db.run('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha(token), u.id, Date.now() + RESET_MINUTES * 60e3);
-  const link = `${base}/reset-password?token=${token}`;
+  await db.run('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, ?)', otpHash(u.id, code), u.id, Date.now() + OTP_MINUTES * 60e3);
+  const store = s.store_name.replace(/</g, '&lt;');
   try {
     await sendMail({
-      to: u.email, subject: `Reset your ${s.store_name} password`,
-      text: `Namaste ${u.name},\n\nWe received a request to reset your password. Open this link within ${RESET_MINUTES} minutes to choose a new one:\n\n${link}\n\nIf you did not ask for this, you can ignore this email — your password will not change.\n\n— ${s.store_name}`,
+      to: u.email, subject: `${code} is your ${s.store_name} password reset code`,
+      text: `Namaste ${u.name},\n\nYour code to reset your password is: ${code}\n\nEnter it on the website within ${OTP_MINUTES} minutes. Do not share this code with anyone — our team will never ask for it.\n\nIf you did not ask for this, you can ignore this email — your password will not change.\n\n— ${s.store_name}`,
       html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1c1c17">
-        <h2 style="color:#00173b;font-family:Georgia,serif">${s.store_name.replace(/</g, '&lt;')}</h2>
-        <p>Namaste ${u.name.replace(/</g, '&lt;')},</p><p>We received a request to reset your password. This link works for ${RESET_MINUTES} minutes:</p>
-        <p><a href="${link}" style="display:inline-block;background:#00173b;color:#fff;padding:12px 22px;border-radius:6px;text-decoration:none;font-weight:bold">Choose a new password</a></p>
+        <h2 style="color:#00173b;font-family:Georgia,serif">${store}</h2>
+        <p>Namaste ${u.name.replace(/</g, '&lt;')},</p><p>Your code to reset your password is:</p>
+        <p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#00173b;margin:18px 0">${code}</p>
+        <p>Enter it on the website within ${OTP_MINUTES} minutes. Do not share this code with anyone — our team will never ask for it.</p>
         <p style="font-size:13px;color:#44474f">If you did not ask for this, ignore this email — your password will not change.</p></div>`,
     });
   } catch (e) {
@@ -314,21 +310,46 @@ app.post('/api/auth/forgot', wrap(async (req, res) => {
   res.json(reply);
 }));
 
-app.post('/api/auth/reset', wrap(async (req, res) => {
-  rateLimit('reset:' + req.ip);
-  const { token, password } = req.body || {};
-  if (String(password || '').length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
-  const row = await db.get('SELECT * FROM password_resets WHERE token_hash = ?', sha(String(token || '')));
-  if (!row || row.used || row.expires_at < Date.now()) throw new HttpError(400, 'This reset link is invalid or has expired. Please request a new one.');
-  const u = await db.get('SELECT * FROM users WHERE id = ? AND active = 1', row.user_id);
-  if (!u) throw new HttpError(400, 'This reset link is invalid or has expired. Please request a new one.');
+const finishReset = async (u, password, how) => {
   await db.tx(async (q) => {
     await q.run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(String(password)), u.id);
     await q.run('DELETE FROM password_resets WHERE user_id = ?', u.id);
   });
-  log('info', { path: req.path, user_id: u.id, msg: 'Password reset via email link' });
+  log('info', { path: '/api/auth/reset', user_id: u.id, msg: 'Password reset via ' + how });
   const fresh = await getUser(u.id);
-  res.json({ token: signToken(fresh), user: publicUser(fresh) });
+  return { token: signToken(fresh), user: publicUser(fresh) };
+};
+app.post('/api/auth/reset', wrap(async (req, res) => {
+  rateLimit('reset:' + req.ip);
+  const { token, email, code, password } = req.body || {};
+  if (String(password || '').length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
+
+  if (token) { // a link from an email sent before the switch to codes
+    const row = await db.get('SELECT * FROM password_resets WHERE token_hash = ?', sha(String(token)));
+    if (!row || row.used || row.expires_at < Date.now()) throw new HttpError(400, 'This reset link is invalid or has expired. Please request a new one.');
+    const u = await db.get('SELECT * FROM users WHERE id = ? AND active = 1', row.user_id);
+    if (!u) throw new HttpError(400, 'This reset link is invalid or has expired. Please request a new one.');
+    return res.json(await finishReset(u, password, 'email link'));
+  }
+
+  const e = String(email || '').trim().toLowerCase();
+  const c = String(code || '').replace(/\D/g, '');
+  if (c.length !== 6) throw new HttpError(400, 'Enter the 6-digit code from the email');
+  rateLimit('reset:' + e);
+  const expired = 'This code is wrong or has expired. Please request a new code.';
+  const u = await db.get('SELECT * FROM users WHERE email = ? AND active = 1', e);
+  const row = u && await db.get('SELECT * FROM password_resets WHERE user_id = ? AND used = 0 AND expires_at > ? ORDER BY expires_at DESC LIMIT 1', u.id, Date.now());
+  if (!row) throw new HttpError(400, expired);
+  if (row.token_hash !== otpHash(u.id, c)) {
+    const tries = (row.attempts || 0) + 1;
+    if (tries >= OTP_TRIES) {
+      await db.run('DELETE FROM password_resets WHERE user_id = ?', u.id);
+      throw new HttpError(400, 'Too many wrong codes. Please request a new code.');
+    }
+    await db.run('UPDATE password_resets SET attempts = ? WHERE token_hash = ?', tries, row.token_hash);
+    throw new HttpError(400, `Wrong code. ${OTP_TRIES - tries} ${OTP_TRIES - tries === 1 ? 'try' : 'tries'} left.`);
+  }
+  res.json(await finishReset(u, password, 'email code'));
 }));
 
 // ---------- customer ----------

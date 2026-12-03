@@ -293,6 +293,10 @@ function ready() {
       try { await db.exec('ALTER TABLE coupons ADD COLUMN first_order_only INTEGER NOT NULL DEFAULT 0'); }
       catch (e) { if (!/duplicate column/i.test(e.message)) throw e; }
     }
+    if (!(await db.get("SELECT 1 FROM pragma_table_info('password_resets') WHERE name = 'attempts'"))) {
+      try { await db.exec('ALTER TABLE password_resets ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0'); }
+      catch (e) { if (!/duplicate column/i.test(e.message)) throw e; }
+    }
     await client.batch(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => ({ sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: [k, v] })), 'write');
     await seed();
     await applyStoreSettingsFile();

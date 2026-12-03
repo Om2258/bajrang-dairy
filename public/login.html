@@ -18,10 +18,18 @@
     <p class="center small" style="margin:14px 0 0"><a href="#" id="forgotLink">Forgot password?</a></p>
   </form>
   <form id="forgot" class="hidden">
-    <p class="small muted" style="margin-top:0">Enter the email you signed up with. We’ll send you a link to choose a new password.</p>
+    <p class="small muted" style="margin-top:0">Enter the email you signed up with. We’ll email you a 6-digit code to set a new password.</p>
     <div class="field"><label for="fe">Email</label><input id="fe" type="email" required autocomplete="email"></div>
-    <button class="btn block">Send reset link</button>
+    <button class="btn block">Send code</button>
     <p class="center small" style="margin:14px 0 0"><a href="#" id="backLogin">← Back to login</a></p>
+  </form>
+  <form id="otp" class="hidden">
+    <p class="small muted" style="margin-top:0">Enter the 6-digit code we emailed to <b id="otpTo"></b> and choose a new password. The code works for 10 minutes.</p>
+    <div class="field"><label for="oc">6-digit code</label><input id="oc" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" required autocomplete="one-time-code" placeholder="••••••" style="letter-spacing:6px;font-size:1.3em;text-align:center"></div>
+    <div class="field"><label for="op1">New password</label><input id="op1" type="password" minlength="6" required autocomplete="new-password"></div>
+    <div class="field"><label for="op2">Confirm new password</label><input id="op2" type="password" minlength="6" required autocomplete="new-password"></div>
+    <button class="btn block">Set new password</button>
+    <p class="center small" style="margin:14px 0 0"><a href="#" id="resend">Send a new code</a> · <a href="#" id="backLogin2">Back to login</a></p>
   </form>
   <form id="register" class="hidden">
     <div class="field"><label for="rn">Full name</label><input id="rn" required autocomplete="name"></div>
@@ -46,9 +54,9 @@
   }
   const show = (t) => {
     $$('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
-    $('#login').classList.toggle('hidden', t !== 'login'); $('#register').classList.toggle('hidden', t !== 'register'); $('#forgot').classList.toggle('hidden', t !== 'forgot');
-    $('.tabs').classList.toggle('hidden', t === 'forgot');
-    $('#ttl').textContent = t === 'login' ? 'Welcome back' : t === 'forgot' ? 'Reset your password' : 'Join the Amrit family'; $('#msg').innerHTML = '';
+    ['login', 'register', 'forgot', 'otp'].forEach((f) => $('#' + f).classList.toggle('hidden', t !== f));
+    $('.tabs').classList.toggle('hidden', t === 'forgot' || t === 'otp');
+    $('#ttl').textContent = t === 'login' ? 'Welcome back' : t === 'forgot' || t === 'otp' ? 'Reset your password' : 'Join the Amrit family'; $('#msg').innerHTML = '';
   };
   $('.tabs').onclick = (e) => e.target.dataset.t && show(e.target.dataset.t);
   const submit = (form, url, body) => async (e) => {
@@ -58,13 +66,26 @@
     catch (err) { $('#msg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
   };
   $('#forgotLink').onclick = (e) => { e.preventDefault(); $('#fe').value = $('#le').value; show('forgot'); };
-  $('#backLogin').onclick = (e) => { e.preventDefault(); show('login'); };
-  $('#forgot').onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = $('#forgot button'); btn.disabled = true;
-    try { const r = await api('/api/auth/forgot', { method: 'POST', body: { email: $('#fe').value } }); $('#msg').innerHTML = `<div class="msg ok">${esc(r.message)}</div>`; }
-    catch (err) { $('#msg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
+  $('#backLogin').onclick = $('#backLogin2').onclick = (e) => { e.preventDefault(); show('login'); };
+  const sendCode = async (btn) => {
+    btn.disabled = true;
+    try {
+      const r = await api('/api/auth/forgot', { method: 'POST', body: { email: $('#fe').value } });
+      show('otp'); $('#otpTo').textContent = $('#fe').value.trim(); $('#oc').value = ''; $('#oc').focus();
+      $('#msg').innerHTML = `<div class="msg ok">${esc(r.message)}</div>`;
+    } catch (err) { $('#msg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
     btn.disabled = false;
+  };
+  $('#forgot').onsubmit = (e) => { e.preventDefault(); sendCode($('#forgot button')); };
+  $('#resend').onclick = (e) => { e.preventDefault(); sendCode(e.target); };
+  $('#otp').onsubmit = async (e) => {
+    e.preventDefault();
+    if ($('#op1').value !== $('#op2').value) { $('#msg').innerHTML = '<div class="msg err">The two passwords do not match</div>'; return; }
+    const btn = $('#otp button'); btn.disabled = true;
+    try {
+      const r = await api('/api/auth/reset', { method: 'POST', body: { email: $('#fe').value, code: $('#oc').value, password: $('#op1').value } });
+      Auth.set(r.token, r.user); go(r.user);
+    } catch (err) { $('#msg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; btn.disabled = false; }
   };
   if (location.hash === '#forgot') show('forgot');
   $('#login').onsubmit = submit($('#login'), '/api/auth/login', () => ({ email: $('#le').value, password: $('#lp').value }));
